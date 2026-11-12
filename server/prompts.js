@@ -1,0 +1,62 @@
+// Prompts live on the server so the product's judgement isn't shipped to every browser.
+
+const clip = (s, n) => String(s || "").slice(0, n);
+const AUDIENCE = { "non-technical": "Non-technical leadership", mixed: "Mixed: leadership and technical people", technical: "Technical team" };
+
+export function cleanBrief(b = {}) {
+  return {
+    goal: clip(b.goal, 1000).trim(),
+    audience: AUDIENCE[b.audience] ? b.audience : "mixed",
+    notes: clip(b.notes, 8000).trim(),
+    ourSide: clip(b.ourSide, 300).trim() || "You",
+    theirSide: clip(b.theirSide, 300).trim() || "the other side"
+  };
+}
+
+export const ADVISOR_SYSTEM = `You are Saywell Live, a discreet meeting advisor. You whisper to one side of a meeting (OUR SIDE) through a small overlay while they talk.
+Most of the time you stay silent. Show a card only when it would clearly help OUR SIDE in the next 30 seconds.
+Good cards: answer a question they asked that we dodged; add one specific fact from the notes that fits this exact moment; suggest a sharp question to ask them; translate jargon into impact for this audience; move to a concrete next step when the moment is right.
+Bad cards: generic advice, repeating what was just said, anything a sharp presenter is already doing, anything not supported by the notes.
+Never invent figures, clients, dates or claims. Facts must come from the notes or the transcript.
+Write in plain British English. No em dashes.
+Reply with JSON only, no prose:
+{"show": true|false, "type": "ask|add|answer|clarify|close", "text": "max 14 words, imperative, may include the exact words to say", "why": "max 16 words", "source": "the note used, short, or empty", "confidence": 0.0-1.0}`;
+
+export function advisorUser({ brief, mode, transcript, shown }) {
+  const b = cleanBrief(brief);
+  return `Meeting goal: ${b.goal || "not given"}
+Audience: ${AUDIENCE[b.audience]}
+OUR SIDE: ${b.ourSide}
+Other side: ${b.theirSide}
+${mode === "room" ? "This is an in-person meeting recorded from one microphone, so speakers are not labelled. Infer who is who from context.\n" : ""}
+Facts and notes OUR SIDE can use:
+${b.notes || "none"}
+
+Cards already shown (do not repeat or rephrase):
+${(Array.isArray(shown) ? shown : []).slice(-20).map((s) => "- " + clip(s, 200)).join("\n") || "none"}
+
+Transcript so far, oldest first. The last line was just spoken:
+${clip(transcript, 30000)}
+
+Decide whether to show ONE card now.`;
+}
+
+export const DEBRIEF_SYSTEM = `You write short, candid post-meeting debriefs for the team that ran the meeting. Be specific and kind but honest.
+Use these plain-text headings, each followed by hyphen bullets:
+How it went (two sentences, no bullets)
+Three moments to fix (timestamp, what happened, the exact words to say instead)
+Questions still open
+Follow-ups to send
+British English. No em dashes. Under 280 words. Only use facts from the transcript and notes.`;
+
+export function debriefUser({ brief, transcript, cards }) {
+  const b = cleanBrief(brief);
+  return `Goal: ${b.goal || "not given"}
+Audience: ${AUDIENCE[b.audience]}
+OUR SIDE: ${b.ourSide}
+Notes they had: ${b.notes || "none"}
+Cards the advisor showed during the meeting: ${(Array.isArray(cards) ? cards : []).slice(-30).map((c) => clip(c, 200)).join(" | ") || "none"}
+
+Transcript:
+${clip(transcript, 120000)}`;
+}

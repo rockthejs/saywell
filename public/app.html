@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saywell</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <a class="logo" href="/app#live"><i></i><span data-appname>Saywell</span></a>
+    <nav class="tabs" aria-label="Tools">
+      <a href="#live" data-tab="live">Live</a>
+      <a href="#dictate" data-tab="dictate">Dictate</a>
+      <a href="#account" data-tab="account">Account</a>
+    </nav>
+    <span class="badge" id="planBadge">Free</span>
+  </header>
+
+  <!-- ================= LIVE: meeting advisor ================= -->
+  <main id="view-live" hidden>
+    <!-- setup -->
+    <section id="live-setup">
+      <div style="margin:8px 0 22px">
+        <span class="eyebrow">Saywell Live</span>
+        <h1 style="font-size:clamp(34px,4.6vw,54px);margin-top:10px">Brief your adviser, then start the meeting.</h1>
+      </div>
+      <div class="setup-grid">
+        <form class="panel stack" id="briefForm" novalidate>
+          <div class="field"><label for="goal">What do you want from this meeting?</label>
+            <textarea id="goal" rows="2" placeholder="Agreement to take a six-week pilot to the board, with a price and start date."></textarea></div>
+          <div class="field"><label for="audience">Who are you talking to?</label>
+            <select id="audience">
+              <option value="non-technical">Non-technical leadership</option>
+              <option value="mixed" selected>Mixed: leadership and technical</option>
+              <option value="technical">Technical team</option>
+            </select></div>
+          <div class="field"><label for="notes">Facts the adviser can use</label>
+            <textarea id="notes" rows="6" placeholder="Prices, timelines, case studies, objections you expect. The adviser only quotes facts from here or from the conversation."></textarea></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="field"><label for="ourSide">Your side</label><input type="text" id="ourSide" placeholder="You, Priya (engineer)"></div>
+            <div class="field"><label for="theirSide">Their side</label><input type="text" id="theirSide" placeholder="Helen (COO), David (Finance)"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="rememberBrief"> Remember this brief on this device</label>
+        </form>
+
+        <div class="stack">
+          <div class="panel stack">
+            <div class="field"><span class="label">Where is the meeting?</span>
+              <div class="radio-cards">
+                <label><input type="radio" name="mode" value="call" checked><b>On a call</b><span>Google Meet, Teams or Zoom in Chrome. You'll share the meeting tab.</span></label>
+                <label><input type="radio" name="mode" value="room"><b>In the room</b><span>Uses your mic only. Put the laptop or phone on the table.</span></label>
+              </div></div>
+            <div class="field"><span class="label">How often should it speak?</span>
+              <div class="seg" id="sensSeg" role="group" aria-label="How often it speaks">
+                <button type="button" data-s="quiet" aria-pressed="false">Quiet</button>
+                <button type="button" data-s="balanced" aria-pressed="true">Balanced</button>
+                <button type="button" data-s="chatty" aria-pressed="false">Chatty</button>
+              </div></div>
+            <label class="check"><input type="checkbox" id="consent"> I've told everyone in the meeting that an AI assistant is listening.</label>
+            <div><button class="btn red" type="button" id="startBtn">Start meeting</button></div>
+            <div class="msg err" id="startMsg" role="alert"></div>
+            <p class="note" id="liveUsage"></p>
+          </div>
+          <div class="panel">
+            <p class="privacy" style="margin:0"><b>Nothing from this meeting is saved.</b> Audio goes straight to the speech service and is discarded. The transcript, cards and debrief live only in this tab. Copy or download what you need before you close it.</p>
+            <p class="note" id="callTip">On a call, wear headphones so their voices don't leak into your mic.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- live -->
+    <section id="live-run" hidden>
+      <div class="panel livebar" style="margin:4px 0 14px">
+        <span class="rec"><i></i>Live</span>
+        <span class="clock" id="clock">00:00</span>
+        <span class="meters">
+          <span class="meter" title="Your mic">You <span><i id="lvlUs"></i></span></span>
+          <span class="meter" id="lvlThemWrap" title="Meeting audio">Them <span><i id="lvlThem"></i></span></span>
+        </span>
+        <span class="muted" id="connState" style="font-size:13px"></span>
+        <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+          <div class="seg" id="sensSegLive" role="group" aria-label="How often it speaks">
+            <button type="button" data-s="quiet" aria-pressed="false">Quiet</button>
+            <button type="button" data-s="balanced" aria-pressed="true">Balanced</button>
+            <button type="button" data-s="chatty" aria-pressed="false">Chatty</button>
+          </div>
+          <button class="btn ghost" type="button" id="popBtn">Pop out card</button>
+          <button class="btn" type="button" id="endBtn">End meeting</button>
+        </span>
+      </div>
+      <div class="live-grid">
+        <div class="panel"><ol class="transcript" id="transcript" aria-live="polite"><li class="empty">Listening. The transcript appears here as people speak.</li></ol></div>
+        <div class="side-col">
+          <div class="hud idle" id="hud" aria-live="polite"><span class="kind"><i></i>Adviser</span><span class="txt">Listening. Quiet until something matters.</span></div>
+          <div class="panel">
+            <div class="stats">
+              <div class="stat"><span class="eyebrow">Your airtime</span><b id="stShare">0%</b></div>
+              <div class="stat"><span class="eyebrow">Your Qs</span><b id="stQs">0</b></div>
+              <div class="stat"><span class="eyebrow">Cards</span><b id="stCards">0</b></div>
+              <div class="stat"><span class="eyebrow">Useful / noise</span><b id="stFb">0 / 0</b></div>
+            </div>
+            <div class="share" aria-hidden="true"><i id="shareBar"></i></div>
+          </div>
+          <div class="panel"><h3>Open questions from them</h3><ul class="openq" id="openq"><li style="border-color:var(--rule);color:var(--muted)">None right now.</li></ul></div>
+          <div class="panel"><h3>Card log</h3><ol class="log" id="log"></ol></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ended -->
+    <section id="live-done" hidden>
+      <div style="margin:8px 0 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between">
+        <div><span class="eyebrow">Meeting ended</span><h1 style="font-size:clamp(32px,4vw,48px);margin-top:10px">Debrief</h1></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" type="button" id="copyDebrief">Copy debrief</button>
+          <button class="btn ghost" type="button" id="dlAll">Download debrief and transcript</button>
+          <button class="btn ghost" type="button" id="copyTranscript">Copy transcript</button>
+          <button class="btn ghost" type="button" id="newMeeting">New meeting</button>
+        </div>
+      </div>
+      <p class="privacy" style="margin:0 0 16px">This page is the only copy. When you start a new meeting or close the tab, it's gone.</p>
+      <div class="live-grid">
+        <div class="panel"><div class="debrief" id="debrief"></div></div>
+        <div class="side-col">
+          <div class="panel"><h3>Cards shown</h3><ol class="log" id="logDone"></ol></div>
+          <div class="panel"><button class="btn ghost" type="button" id="redoDebrief">Write the debrief again</button></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= DICTATE ================= -->
+  <main id="view-dictate" hidden>
+    <div style="margin:8px 0 22px">
+      <span class="eyebrow">Saywell Dictate</span>
+      <h1 style="font-size:clamp(34px,4.6vw,54px);margin-top:10px">Say it messy. Copy it clean.</h1>
+    </div>
+    <div class="setup-grid">
+      <div class="panel stack">
+        <div style="display:flex;gap:14px;align-items:center">
+          <button class="mic" type="button" id="dMic" aria-label="Start dictation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/></svg>
+          </button>
+          <div><strong id="dStatus">Tap the mic and talk</strong><div class="note" style="margin:2px 0 0">Or press <kbd>⌥</kbd> <kbd>D</kbd>. Say “scratch that”, “new line”, “full stop”.</div></div>
+        </div>
+        <div class="field"><label for="dRaw">What you said</label><textarea id="dRaw" class="mono" rows="5" spellcheck="false"></textarea>
+          <div class="note" id="dPartial"></div></div>
+        <div class="field">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="label">Clean text</span><button class="chip" type="button" id="dEdits" aria-pressed="false">Show edits</button></div>
+          <div class="out" id="dOut"></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="dCopy">Copy</button><button class="btn ghost" type="button" id="dClear">Clear</button></div>
+        <p class="note" id="dUsage"></p>
+      </div>
+      <div class="panel stack">
+        <div class="field"><label for="dDict">Your dictionary</label><textarea id="dDict" class="mono" rows="7" spellcheck="false"></textarea><span class="note">One per line: what it hears = what to write</span></div>
+        <div class="field"><label for="dSnips">Snippets</label><textarea id="dSnips" class="mono" rows="4" spellcheck="false"></textarea><span class="note">Say “insert” and the name. Use \n for a new line.</span></div>
+        <p class="note">Your dictionary and snippets stay in this browser. Nothing you dictate is saved.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= ACCOUNT ================= -->
+  <main id="view-account" hidden>
+    <div style="margin:8px 0 22px"><span class="eyebrow">Account</span><h1 style="font-size:clamp(34px,4.6vw,54px);margin-top:10px" id="acctEmail"></h1></div>
+    <div class="stack">
+      <div class="panel" id="usagePanel"></div>
+      <div class="plans" id="plans"></div>
+      <div class="msg" id="billMsg" role="status"></div>
+      <div class="panel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <button class="btn ghost" type="button" id="manageBilling" hidden>Manage billing and invoices</button>
+        <button class="btn ghost" type="button" id="signOut">Sign out</button>
+        <button class="btn ghost" type="button" id="deleteAcct" style="margin-left:auto;color:var(--strike)">Delete account</button>
+      </div>
+      <div class="panel" id="deleteConfirm" hidden>
+        <p style="margin-top:0">Delete your account? This removes your email and usage history. There are no meetings to delete because we never kept any.</p>
+        <button class="btn red" type="button" id="deleteYes">Yes, delete it</button>
+        <button class="btn ghost" type="button" id="deleteNo">Keep my account</button>
+      </div>
+    </div>
+  </main>
+
+  <footer style="padding:40px 0 30px" class="note">Saywell keeps your email, plan and how many minutes you've used. Never audio, transcripts or notes.</footer>
+</div>
+</body>
+</html>

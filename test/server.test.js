@@ -1,0 +1,157 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { createHmac } from "node:crypto";
+import { openDb } from "../server/db.js";
+import { createApp } from "../server/app.js";
+import { verifyPaddleSignature } from "../server/billing.js";
+import { signSession, verifySession } from "../server/auth.js";
+
+// Fake outbound services so the test never touches the network.
+const calls = [];
+async function fakeFetch(url, init = {}) {
+  calls.push({ url: String(url), body: init.body ? String(init.body) : "" });
+  const u = String(url);
+  if (u.includes("token.eu.assemblyai.com")) return new Response(JSON.stringify({ token: "tmp_abc", expires_in_seconds: 60 }), { status: 200 });
+  if (u.includes("api.anthropic.com")) {
+    const body = JSON.parse(init.body);
+    if (body.stream) {
+      const enc = new TextEncoder();
+      const stream = new ReadableStream({ start(c) {
+        c.enqueue(enc.encode('event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"How it went\\n"}}\n\n'));
+        c.enqueue(enc.encode('event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Good meeting."}}\n\n'));
+        c.close();
+      } });
+      return new Response(stream, { status: 200 });
+    }
+    return new Response(JSON.stringify({ content: [{ type: "text", text: '{"show":true,"type":"answer","text":"Give the price: £18k fixed.","why":"Asked twice.","source":"Pilot price","confidence":0.9}' }] }), { status: 200 });
+  }
+  if (u.includes("paddle.com/customers/")) return new Response(JSON.stringify({ data: { urls: { general: { overview: "https://customer-portal.paddle.com/x" } } } }), { status: 200 });
+  return new Response("not mocked", { status: 500 });
+}
+
+const config = {
+  appName: "Saywell", dev: true, baseUrl: "http://localhost:0", sessionSecret: "test-secret",
+  mail: { resendKey: "", from: "x" },
+  assembly: { key: "aai", zone: "eu", model: "universal-streaming-english" },
+  anthropic: { key: "ant", liveModel: "claude-haiku-5-5", debriefModel: "claude-sonnet-5-5" },
+  paddle: { env: "sandbox", apiKey: "pdl", clientToken: "ctok", webhookSecret: "whsec", pricePro: "pri_pro", priceTeam: "pri_team" },
+  plans: { free: { liveSessions: 3, liveSessionMinutes: 45, dictateMinutes: 60 }, pro: { liveMinutes: 1800, dictateMinutes: 1200 } }
+};
+
+let server, base, db, cookie = "";
+const logs = [];
+before(async () => {
+  db = openDb(":memory:");
+  server = createServer(createApp({ config, db, fetchImpl: fakeFetch, log: (l) => logs.push(l) }));
+  await new Promise((r) => server.listen(0, r));
+  base = `http://localhost:${server.address().port}`;
+  config.baseUrl = base;
+});
+after(() => server.close());
+
+const api = async (method, path, body, extra = {}) => {
+  const res = await fetch(base + path, { method, redirect: "manual", headers: { "Content-Type": "application/json", Origin: base, Cookie: cookie, ...extra }, body: body ? JSON.stringify(body) : undefined });
+  const text = await res.text();
+  let json; try { json = JSON.parse(text); } catch { json = text; }
+  return { status: res.status, json, res };
+};
+
+test("session cookies are tamper-proof", () => {
+  const v = signSession("u1", "s");
+  assert.equal(verifySession(v, "s"), "u1");
+  assert.equal(verifySession(v.replace(/.$/, (c) => (c === "A" ? "B" : "A")), "s"), null);
+  assert.equal(verifySession(v, "other"), null);
+});
+
+test("magic link sign-in, then /api/me", async () => {
+  assert.equal((await api("GET", "/api/me")).status, 401);
+  const start = await api("POST", "/api/auth/start", { email: "John@Example.com" });
+  assert.equal(start.status, 200);
+  const link = new URL(start.json.devLink);
+  const verify = await fetch(base + link.pathname + link.search, { redirect: "manual" });
+  assert.equal(verify.status, 302);
+  assert.equal(verify.headers.get("location"), "/app");
+  cookie = verify.headers.get("set-cookie").split(";")[0];
+  const reuse = await fetch(base + link.pathname + link.search, { redirect: "manual" });
+  assert.equal(reuse.headers.get("location"), "/?link=expired", "links work once");
+  const me = await api("GET", "/api/me");
+  assert.equal(me.json.email, "john@example.com");
+  assert.equal(me.json.plan, "free");
+});
+
+test("cross-site POSTs are refused", async () => {
+  const r = await api("POST", "/api/sessions/start", { kind: "live" }, { Origin: "https://evil.example" });
+  assert.equal(r.status, 403);
+});
+
+test("live session: token, advise, debrief, and nothing logged", async () => {
+  const s = await api("POST", "/api/sessions/start", { kind: "live" });
+  assert.equal(s.status, 200);
+  const tok = await api("POST", "/api/stt-token", { sessionId: s.json.id, stream: "them" });
+  assert.equal(tok.status, 200);
+  assert.match(tok.json.url, /^wss:\/\/streaming\.eu\.assemblyai\.com\/v3\/ws\?/);
+  assert.match(tok.json.url, /token=tmp_abc/);
+  assert.match(tok.json.url, /speaker_labels=true/);
+  const minted = JSON.parse(calls.find((c) => c.url.includes("assemblyai")).body);
+  assert.equal(minted.product, "streaming");
+
+  const secret = "PROJECT-NIGHTJAR budget is 4.2 million";
+  const adv = await api("POST", "/api/advise", { sessionId: s.json.id, brief: { goal: "close", notes: secret }, transcript: "00:10 David (THEM): What does it cost?", shown: [] });
+  assert.equal(adv.status, 200);
+  assert.equal(adv.json.card.type, "answer");
+  const again = await api("POST", "/api/advise", { sessionId: s.json.id, brief: {}, transcript: "x", shown: [] });
+  assert.equal(again.json.skipped, "rate", "rate limited per user");
+
+  const deb = await api("POST", "/api/debrief", { brief: { notes: secret }, transcript: "00:10 David: hi", cards: [] });
+  assert.equal(deb.status, 200);
+  assert.match(deb.json, /How it went\nGood meeting\./);
+
+  const beat = await api("POST", "/api/sessions/beat", { id: s.json.id, seconds: 60 });
+  assert.equal(beat.status, 200);
+  assert.ok(db.usage(db.userByEmail("john@example.com").id, "live").seconds <= 6, "server clamps to real elapsed time");
+
+  assert.ok(!logs.join("\n").includes("NIGHTJAR"), "meeting content never reaches the logs");
+  assert.ok(!logs.filter((l) => !l.startsWith("[dev]")).join("\n").includes("t="), "sign-in tokens never reach the access log");
+  const dump = JSON.stringify(db.raw.prepare("SELECT * FROM users").all()) + JSON.stringify(db.raw.prepare("SELECT * FROM live_sessions").all()) + JSON.stringify(db.raw.prepare("SELECT * FROM usage").all());
+  assert.ok(!dump.includes("NIGHTJAR"), "meeting content never reaches the database");
+});
+
+test("free plan stops after 3 meetings", async () => {
+  await api("POST", "/api/sessions/start", { kind: "live" });
+  await api("POST", "/api/sessions/start", { kind: "live" });
+  const fourth = await api("POST", "/api/sessions/start", { kind: "live" });
+  assert.equal(fourth.status, 402);
+  assert.equal(fourth.json.upgrade, true);
+});
+
+test("Paddle webhook upgrades the user; bad signatures are refused", async () => {
+  const user = db.userByEmail("john@example.com");
+  const event = { event_id: "evt_1", event_type: "subscription.created", data: { id: "sub_1", status: "active", customer_id: "ctm_1", custom_data: { user_id: user.id }, items: [{ price: { id: "pri_pro" } }], current_billing_period: { ends_at: "2026-12-12T00:00:00Z" } } };
+  const raw = JSON.stringify(event);
+  const ts = Math.floor(Date.now() / 1000);
+  const h1 = createHmac("sha256", "whsec").update(`${ts}:${raw}`).digest("hex");
+  assert.equal(verifyPaddleSignature(raw, `ts=${ts};h1=${h1}`, "whsec"), true);
+
+  const bad = await fetch(base + "/api/paddle/webhook", { method: "POST", body: raw, headers: { "Paddle-Signature": `ts=${ts};h1=${"0".repeat(64)}` } });
+  assert.equal(bad.status, 401);
+  const good = await fetch(base + "/api/paddle/webhook", { method: "POST", body: raw, headers: { "Paddle-Signature": `ts=${ts};h1=${h1}` } });
+  assert.equal(good.status, 200);
+  const me = await api("GET", "/api/me");
+  assert.equal(me.json.plan, "pro");
+  assert.equal(me.json.canManageBilling, true);
+  const fifth = await api("POST", "/api/sessions/start", { kind: "live" });
+  assert.equal(fifth.status, 200, "paid plan is not capped at 3 meetings");
+  const portal = await api("POST", "/api/billing/portal");
+  assert.equal(portal.json.url, "https://customer-portal.paddle.com/x");
+  const del = await api("DELETE", "/api/account");
+  assert.equal(del.status, 409, "must cancel before deleting");
+});
+
+test("static files and path traversal", async () => {
+  const r = await fetch(base + "/../server/config.js");
+  assert.notEqual(r.status, 200);
+  const h = await fetch(base + "/healthz");
+  assert.equal(h.status, 200);
+  assert.ok(h.headers.get("content-security-policy").includes("wss://streaming.eu.assemblyai.com"));
+});

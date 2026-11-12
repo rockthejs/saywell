@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saywell: say the right thing at the right moment</title>
+<meta name="description" content="A live adviser for meetings and pitches, plus dictation that writes clean text. In your browser. Nothing from your meetings is stored.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; padding: 30px 0 60px; align-items: center; }
+  .hero h1 { font-size: clamp(48px, 7vw, 92px); line-height: .93; margin: 16px 0 20px; }
+  .hero h1 .strike { color: var(--strike); position: relative; font-weight: 600; white-space: nowrap; }
+  .hero h1 .strike::after { content: ""; position: absolute; left: -3%; right: -3%; top: 52%; height: .08em; background: var(--strike); transform: rotate(-4deg); }
+  .lede { font-size: 19px; color: var(--muted); max-width: 40ch; margin: 0 0 24px; }
+  .signin { display: grid; gap: 10px; max-width: 460px; }
+  .signin .row { display: flex; gap: 8px; }
+  .signin input { font-size: 16px; padding: 12px 14px; background: var(--sheet); }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; margin: 0 0 60px; }
+  .three div { background: var(--sheet); padding: 22px; }
+  .three h3 { font-size: 17px; margin: 10px 0 6px; }
+  .three p { margin: 0; color: var(--muted); font-size: 15px; }
+  .demo { display: grid; gap: 12px; }
+  .line { font-size: 14px; padding: 10px 12px; border-radius: 10px; background: var(--sheet); border: 1px solid var(--rule); }
+  .line b { font-size: 12px; display: block; color: var(--muted); }
+  .line.us b { color: var(--insert); }
+  @media (max-width: 860px) { .hero, .three { grid-template-columns: 1fr; } .signin .row { flex-direction: column; } }
+</style>
+<script type="module" src="/js/signin.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar"><a class="logo" href="/"><i></i>Saywell</a><a class="btn ghost" href="#signin">Sign in</a></header>
+
+  <section class="hero">
+    <div>
+      <span class="eyebrow">Live meeting adviser · Dictation · In your browser</span>
+      <h1>Say the right thing <span class="strike">later</span> at the right moment.</h1>
+      <p class="lede">Saywell listens to your call or pitch and quietly shows your team the question you haven't answered, the fact that lands the point, and when to close. No bot joins the call. Nothing is stored.</p>
+      <form class="signin" id="signin" novalidate>
+        <label class="label" for="email">Start free with your work email</label>
+        <div class="row">
+          <input type="email" id="email" autocomplete="email" placeholder="you@company.com" required>
+          <button class="btn" type="submit" id="go">Email me a sign-in link</button>
+        </div>
+        <div class="msg" id="msg" role="status"></div>
+      </form>
+      <p class="note">3 free meetings a month. Pro is £12 a month. Cancel any time.</p>
+    </div>
+    <div class="demo" aria-label="Example of the adviser during a pitch">
+      <div class="line"><b>David · Finance Director</b>Sorry, I asked earlier. What does this cost us, roughly?</div>
+      <div class="hud"><span class="kind k-answer"><i></i>Answer</span><span class="txt">David has asked twice. Give the number: £18k fixed for the pilot.</span><span class="why">From your notes: pilot price.</span></div>
+      <div class="line us"><b>You</b>The pilot is eighteen thousand, fixed, and you only pay the second half if we hit the accuracy target.</div>
+    </div>
+  </section>
+
+  <section class="three">
+    <div><span class="eyebrow">01</span><h3>Brief it in a minute</h3><p>Your goal, who's in the room and the facts you can use. It only quotes your notes, never invents figures.</p></div>
+    <div><span class="eyebrow">02</span><h3>Share the meeting tab</h3><p>Works with Meet, Teams and Zoom in Chrome, or in the room from one mic. Pop the card out so it floats over your call.</p></div>
+    <div><span class="eyebrow">03</span><h3>Walk out with a debrief</h3><p>Moments to fix with the exact words to say instead, open questions and follow-ups. Copy it, then it's gone.</p></div>
+  </section>
+
+  <section class="panel" style="margin-bottom:60px">
+    <span class="eyebrow">Privacy by design</span>
+    <h2 style="font-size:clamp(28px,3.4vw,40px);margin:12px 0 10px">We never see your meetings because we never keep them.</h2>
+    <p class="muted" style="max-width:70ch;margin:0">Audio goes from your browser straight to our speech provider under a zero-retention agreement and is discarded. Transcripts, notes and cards exist only in your browser tab. Our servers keep your email, your plan and how many minutes you've used. That's it.</p>
+  </section>
+
+  <footer class="note" style="padding-bottom:40px">Saywell</footer>
+</div>
+</body>
+</html>

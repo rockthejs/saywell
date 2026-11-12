@@ -1,0 +1,13 @@
+{
+  "name": "saywell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Saywell: live meeting advisor and dictation in the browser. Nothing from meetings is stored.",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "SAYWELL_DEV=1 node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  }
+}

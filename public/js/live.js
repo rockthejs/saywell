@@ -1,0 +1,309 @@
+// Saywell Live: the meeting adviser. Everything about a meeting lives in this module's memory
+// and is dropped when the meeting is cleared or the tab closes.
+import { api, $, $$, esc, toast, store, copyText, download } from "./api.js";
+import { AdvisorEngine, KINDS, mmss } from "./engine.js";
+import { audioContext, getMic, getMeetingTab, SpeechStream, startHeartbeat } from "./capture.js";
+
+let account = null;
+let sens = "balanced";
+let M = null;   // the current meeting, or null
+
+const brief = () => ({
+  goal: $("#goal").value.trim(),
+  audience: $("#audience").value,
+  notes: $("#notes").value.trim(),
+  ourSide: $("#ourSide").value.trim() || "You",
+  theirSide: $("#theirSide").value.trim()
+});
+const mode = () => ($$('input[name="mode"]').find((r) => r.checked) || {}).value || "call";
+const firstName = (s) => (s.split(/[,(]/)[0] || "You").trim() || "You";
+
+/* ---------- setup ---------- */
+export function initLive(me) {
+  account = me;
+  const saved = store.get("brief", null);
+  if (saved) {
+    $("#goal").value = saved.goal || ""; $("#audience").value = saved.audience || "mixed"; $("#notes").value = saved.notes || "";
+    $("#ourSide").value = saved.ourSide || ""; $("#theirSide").value = saved.theirSide || ""; $("#rememberBrief").checked = true;
+  }
+  $("#rememberBrief").addEventListener("change", (e) => { if (!e.target.checked) store.del("brief"); else store.set("brief", brief()); });
+  ["#goal", "#audience", "#notes", "#ourSide", "#theirSide"].forEach((s) => $(s).addEventListener("input", () => { if ($("#rememberBrief").checked) store.set("brief", brief()); }));
+
+  const bindSens = (root) => $$("button", root).forEach((b) => b.addEventListener("click", () => {
+    sens = b.dataset.s;
+    $$("#sensSeg button, #sensSegLive button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.s === sens)));
+    if (M) M.engine.setSensitivity(sens);
+  }));
+  bindSens($("#sensSeg")); bindSens($("#sensSegLive"));
+
+  $$('input[name="mode"]').forEach((r) => r.addEventListener("change", () => { $("#callTip").hidden = mode() !== "call"; }));
+  // Phones and tablets can't share another app's audio, so default them to "In the room".
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    const call = $('input[name="mode"][value="call"]'), room = $('input[name="mode"][value="room"]');
+    room.checked = true; call.disabled = true;
+    call.closest("label").querySelector("span").textContent = "Needs Chrome or Edge on a computer.";
+    $("#callTip").hidden = true;
+  }
+  $("#startBtn").addEventListener("click", start);
+  $("#endBtn").addEventListener("click", () => end());
+  $("#popBtn").addEventListener("click", popOut);
+  $("#newMeeting").addEventListener("click", reset);
+  $("#copyDebrief").addEventListener("click", () => copyText($("#debrief").textContent));
+  $("#copyTranscript").addEventListener("click", () => M && copyText(M.engine.plainTranscript()));
+  $("#dlAll").addEventListener("click", () => {
+    if (!M) return;
+    const stamp = new Date(M.startedAt).toISOString().slice(0, 16).replace("T", " ");
+    download(`Saywell meeting ${stamp.replace(/[: ]/g, "-")}.txt`, `Saywell meeting debrief, ${stamp}\n\n${$("#debrief").textContent}\n\n---\nTranscript\n\n${M.engine.plainTranscript()}\n`);
+  });
+  $("#redoDebrief").addEventListener("click", writeDebrief);
+  window.addEventListener("beforeunload", (e) => { if (M && (M.state === "live" || M.state === "done")) { e.preventDefault(); e.returnValue = ""; } });
+  usageLine();
+}
+
+export function usageLine(me = account) {
+  account = me;
+  const u = me.usage.live;
+  $("#liveUsage").textContent = u.kind === "sessions"
+    ? `Free plan: ${Math.max(0, u.limit - u.used)} of ${u.limit} meetings left this month, up to ${u.sessionMinutes} minutes each.`
+    : `${Math.max(0, u.limit - u.used)} of ${u.limit} meeting minutes left this month.`;
+}
+
+const show = (state) => {
+  $("#live-setup").hidden = state !== "setup";
+  $("#live-run").hidden = state !== "live";
+  $("#live-done").hidden = state !== "done";
+  window.scrollTo(0, 0);
+};
+
+/* ---------- start ---------- */
+async function start() {
+  const msg = $("#startMsg"); msg.textContent = "";
+  if (!$("#consent").checked) { msg.textContent = "Tick the box to confirm everyone knows an AI assistant is listening."; return; }
+  const m = mode();
+  let tab = null, mic = null;
+  $("#startBtn").disabled = true;
+  try {
+    // Screen sharing must be requested straight from the click, before anything else is awaited.
+    if (m === "call") {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw Object.assign(new Error("Sharing a meeting tab needs Chrome or Edge on a computer. Use “In the room” on this device."), { friendly: true });
+      tab = await getMeetingTab();
+    }
+    mic = await getMic();
+    const session = await api("/api/sessions/start", { kind: "live" });
+    await begin({ m, tab, mic, session });
+  } catch (e) {
+    [tab, mic].forEach((s) => s && s.getTracks().forEach((t) => t.stop()));
+    $("#startBtn").disabled = false;
+    if (e.code === "no-audio") msg.textContent = "No meeting audio came through. Share the meeting tab again and tick “Also share tab audio”.";
+    else if (e.name === "NotAllowedError") msg.textContent = m === "call" ? "Sharing was cancelled or blocked. Click Start and choose the meeting tab." : "Microphone access was blocked. Allow it in the address bar and try again.";
+    else if (e.status === 402) { msg.innerHTML = `${esc(e.message)} <a href="#account">See plans</a>`; }
+    else msg.textContent = e.friendly || e.status ? e.message : "Couldn't start. Check your mic and try again.";
+  }
+}
+
+async function begin({ m, tab, mic, session }) {
+  const b = brief();
+  const engine = new AdvisorEngine({ sensitivity: sens, audience: b.audience, mode: m });
+  const ctx = await audioContext();
+  const t0 = performance.now();
+  M = { state: "live", mode: m, brief: b, engine, ctx, tab, mic, sessionId: session.id, startedAt: Date.now(), t0,
+        streams: [], partial: {}, thinking: false, timers: [], pip: null, ended: false, debrief: "" };
+  const now = () => (performance.now() - t0) / 1000;
+  M.now = now;
+
+  $("#transcript").innerHTML = `<li class="empty">Listening. The transcript appears here as people speak.</li>`;
+  $("#log").innerHTML = ""; renderHud(); renderStats();
+  $("#lvlThemWrap").hidden = m !== "call";
+  show("live");
+
+  const us = firstName(b.ourSide);
+  const mk = (stream, media, side, label) => new SpeechStream({
+    ctx, media, sessionId: session.id, stream,
+    onLevel: (rms) => { const el = $(side === "them" ? "#lvlThem" : "#lvlUs"); if (el) el.style.width = Math.min(100, rms * 600) + "%"; },
+    onPartial: (text) => { M.partial[side] = text; if (text) engine.activity(side, now()); renderPartials(); },
+    onTurn: ({ text, speaker, durationMs }) => {
+      const end = now(), start = Math.max(0, end - (durationMs ? durationMs / 1000 : text.split(/\s+/).length / 2.6));
+      const who = side === "us" ? us : side === "room" ? (speaker ? `Speaker ${speaker}` : "Room") : (speaker ? `${label} ${speaker}` : label);
+      onTurn({ side, who, text, start, end });
+    },
+    onState: (s, detail) => setConn(side, s, detail)
+  });
+
+  if (m === "call") {
+    M.streams.push(mk("us", mic, "us"), mk("them", tab, "them", "Them"));
+    tab.getVideoTracks().concat(tab.getAudioTracks()).forEach((t) => t.addEventListener("ended", () => M && M.state === "live" && end("Screen sharing stopped, so the meeting ended.")));
+  } else {
+    M.streams.push(mk("room", mic, "room"));
+  }
+  for (const s of M.streams) await s.start();
+
+  M.hb = startHeartbeat(session.id, (e) => { if (M && M.state === "live") end(e.message || "Session limit reached."); });
+  M.timers.push(setInterval(() => {
+    const t = now();
+    $("#clock").textContent = mmss(t);
+    const c = engine.tick(t);
+    if (c) addCard(c);
+    renderStats();
+  }, 1000));
+}
+
+const conn = {};
+function setConn(side, s, detail) {
+  conn[side] = s;
+  const vals = Object.values(conn);
+  const text = vals.includes("error") ? (detail || "Speech connection lost.") : vals.includes("reconnecting") ? "Reconnecting…" : vals.includes("connecting") ? "Connecting…" : "";
+  $("#connState").textContent = text;
+  if (s === "error" && M && M.state === "live") toast(detail || "Speech connection lost.");
+}
+
+/* ---------- turns, cards, AI ---------- */
+function onTurn(turn) {
+  const r = M.engine.addTurn(turn);
+  if (r.echo) return;
+  const ol = $("#transcript");
+  const empty = $(".empty", ol); if (empty) empty.remove();
+  const li = document.createElement("li");
+  li.className = turn.side;
+  li.innerHTML = `<time>${mmss(turn.start)}</time><div><div class="who">${esc(turn.who)}</div><div>${esc(turn.text)}</div></div>`;
+  const firstPartial = $("li.partial", ol);
+  ol.insertBefore(li, firstPartial);
+  autoscroll();
+  r.cards.forEach(addCard);
+  if (r.askLLM) askAdviser();
+  renderStats();
+}
+
+function renderPartials() {
+  const ol = $("#transcript");
+  $$("li.partial", ol).forEach((li) => li.remove());
+  for (const [side, text] of Object.entries(M.partial)) {
+    if (!text) continue;
+    const li = document.createElement("li"); li.className = `${side} partial`;
+    li.innerHTML = `<time>${mmss(M.now())}</time><div><div class="who">${side === "us" ? esc(firstName(M.brief.ourSide)) : side === "room" ? "Room" : "Them"}</div><div>${esc(text)}</div></div>`;
+    ol.appendChild(li);
+  }
+  autoscroll();
+}
+function autoscroll() { const ol = $("#transcript"); if (ol.scrollHeight - ol.scrollTop - ol.clientHeight < 160) ol.scrollTop = ol.scrollHeight; }
+
+async function askAdviser() {
+  if (M.thinking) return;
+  const t = M.now();
+  M.engine.markLLM(t);
+  M.thinking = true; renderHud();
+  try {
+    const { card } = await api("/api/advise", {
+      sessionId: M.sessionId, brief: M.brief, mode: M.mode,
+      transcript: M.engine.transcript(60), shown: M.engine.cards.map((c) => c.text)
+    });
+    if (M && M.state === "live") { const c = M.engine.acceptAICard(card, M.now()); if (c) addCard(c); }
+  } catch (e) {
+    if (e.status === 503) toast("AI cards aren't available right now. Rule-based nudges still work.");
+  } finally {
+    if (M) { M.thinking = false; renderHud(); }
+  }
+}
+
+function addCard(c) {
+  renderHud(c, true);
+  const li = document.createElement("li");
+  li.innerHTML = `<div class="meta"><span><span class="dot d-${c.type}"></span>${KINDS[c.type] || c.type}${c.origin === "ai" ? " · AI" : ""}</span><span>${mmss(c.t)}</span></div>
+    <div>${esc(c.text)}</div>${c.why ? `<div class="why">${esc(c.why)}</div>` : ""}${c.source ? `<div class="why">From your notes: ${esc(c.source)}</div>` : ""}
+    <div style="display:flex;gap:6px"><button class="chip" type="button" data-v="up" aria-pressed="false">Useful</button><button class="chip" type="button" data-v="down" aria-pressed="false">Noise</button></div>`;
+  $$("button[data-v]", li).forEach((b) => b.addEventListener("click", () => {
+    const before = c.fb;
+    M.engine.feedback(c.id, b.dataset.v);
+    $$("button[data-v]", li).forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === c.fb)));
+    if (c.fb && c.fb !== before) api("/api/feedback", { type: c.type, origin: c.origin === "ai" ? "ai" : "rule", value: c.fb }).catch(() => {});
+    renderStats();
+  }));
+  $("#log").prepend(li);
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+
+function hudHtml(card) {
+  if (M && M.thinking && !card) return { cls: "hud thinking", html: `<span class="kind"><i></i>Adviser · AI</span><span class="txt">Reading the room</span>` };
+  if (!card) return { cls: "hud idle", html: `<span class="kind"><i></i>Adviser</span><span class="txt">Listening. Quiet until something matters.</span>` };
+  return { cls: "hud", html: `<span class="kind k-${card.type}"><i></i>${KINDS[card.type] || "Adviser"}${card.origin === "ai" ? " · AI" : ""}</span><span class="txt">${esc(card.text)}</span>${card.why ? `<span class="why">${esc(card.why)}</span>` : ""}` };
+}
+function renderHud(card, fresh) {
+  const latest = card || (M && M.engine.cards[M.engine.cards.length - 1]);
+  const { cls, html } = hudHtml(M && M.thinking && !card ? null : latest);
+  for (const el of [$("#hud"), M && M.pip && M.pip.document.getElementById("hud")]) {
+    if (!el) continue;
+    el.className = cls + (fresh ? " fresh" : ""); el.innerHTML = html;
+  }
+}
+
+function renderStats() {
+  if (!M) return;
+  const e = M.engine;
+  const share = e.share();
+  $("#stShare").textContent = M.mode === "call" ? share + "%" : "n/a";
+  $("#shareBar").style.width = (M.mode === "call" ? share : 0) + "%";
+  $("#stQs").textContent = M.mode === "call" ? e.usQs : "n/a";
+  $("#stCards").textContent = e.cards.length;
+  $("#stFb").textContent = `${e.fb.up} / ${e.fb.down}`;
+  const ol = $("#openq"), open = e.openQuestions();
+  ol.innerHTML = open.length ? "" : `<li style="border-color:var(--rule);color:var(--muted)">${M.mode === "call" ? "None right now." : "Tracked on calls only."}</li>`;
+  open.slice(-5).forEach((q) => { const li = document.createElement("li"); li.innerHTML = `${esc(q.text)}<small>${esc(q.by)} · ${mmss(q.t)} · ${q.turns} of your turns since</small>`; ol.appendChild(li); });
+}
+
+/* ---------- floating card over the meeting (Chrome's Document Picture-in-Picture) ---------- */
+async function popOut() {
+  if (!M) return;
+  if (!("documentPictureInPicture" in window)) { toast("Pop-out needs Chrome or Edge 116 or newer."); return; }
+  if (M.pip) { M.pip.close(); return; }
+  const pip = await window.documentPictureInPicture.requestWindow({ width: 420, height: 160 });
+  for (const link of $$('link[rel="stylesheet"]')) { const l = pip.document.createElement("link"); l.rel = "stylesheet"; l.href = link.href; pip.document.head.appendChild(l); }
+  pip.document.body.style.cssText = "margin:0;background:#121414;padding:8px";
+  const hud = pip.document.createElement("div"); hud.id = "hud"; hud.className = "hud idle"; hud.style.cssText = "box-shadow:none;border:0;min-height:calc(100vh - 16px)";
+  pip.document.body.appendChild(hud);
+  M.pip = pip; renderHud();
+  $("#popBtn").textContent = "Close pop-out";
+  pip.addEventListener("pagehide", () => { if (M) { M.pip = null; $("#popBtn").textContent = "Pop out card"; } });
+}
+
+/* ---------- end, debrief, reset ---------- */
+async function end(reason) {
+  if (!M || M.state !== "live") return;
+  M.state = "done";
+  M.timers.forEach(clearInterval);
+  await Promise.all(M.streams.map((s) => s.stop()));
+  [M.tab, M.mic].forEach((s) => s && s.getTracks().forEach((t) => t.stop()));
+  if (M.pip) M.pip.close();
+  M.ctx.close().catch(() => {});
+  M.hb && M.hb.stop();
+  if (reason) toast(reason);
+  const logDone = $("#logDone"); logDone.innerHTML = "";
+  M.engine.cards.forEach((c) => { const li = document.createElement("li"); li.innerHTML = `<div class="meta"><span><span class="dot d-${c.type}"></span>${KINDS[c.type]}</span><span>${mmss(c.t)}</span></div><div>${esc(c.text)}</div>`; logDone.appendChild(li); });
+  show("done");
+  writeDebrief();
+  api("/api/me").then((me) => usageLine(me)).catch(() => {});
+}
+
+async function writeDebrief() {
+  const box = $("#debrief");
+  if (!M || !M.engine.turns.length) { box.innerHTML = `<span class="muted">Nothing was said, so there's nothing to debrief.</span>`; return; }
+  box.textContent = "Writing the debrief…";
+  $("#redoDebrief").disabled = true;
+  try {
+    const res = await fetch("/api/debrief", {
+      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+      body: JSON.stringify({ brief: M.brief, transcript: M.engine.plainTranscript(), cards: M.engine.cards.map((c) => `${mmss(c.t)} ${c.text}`) })
+    });
+    if (!res.ok || !res.body) { let m = "Couldn't write the debrief. Try again."; try { m = (await res.json()).error || m; } catch { /* keep default */ } box.textContent = m; return; }
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let text = "";
+    for (;;) { const { done, value } = await reader.read(); if (done) break; text += dec.decode(value, { stream: true }); box.textContent = text; }
+    M.debrief = text;
+  } catch { box.textContent = "Couldn't write the debrief. Check your connection and try again."; }
+  finally { $("#redoDebrief").disabled = false; }
+}
+
+function reset() {
+  M = null;   // drop the meeting from memory
+  $("#transcript").innerHTML = ""; $("#log").innerHTML = ""; $("#logDone").innerHTML = ""; $("#debrief").textContent = "";
+  $("#startBtn").disabled = false; $("#startMsg").textContent = ""; $("#consent").checked = false;
+  show("setup");
+}
