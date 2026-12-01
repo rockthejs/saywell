@@ -33,10 +33,10 @@ async function fakeFetch(url, init = {}) {
 const config = {
   appName: "Saywell", dev: true, baseUrl: "http://localhost:0", sessionSecret: "test-secret",
   mail: { resendKey: "", from: "x" },
-  assembly: { key: "aai", zone: "eu", model: "universal-streaming-english" },
-  anthropic: { key: "ant", liveModel: "claude-haiku-5-5", debriefModel: "claude-sonnet-5-5" },
+  assembly: { key: "aai", zone: "eu", model: "universal-streaming-english", speakerLabels: false },
+  ai: { live: { provider: "anthropic", model: "claude-haiku-5-5" }, debrief: { provider: "anthropic", model: "claude-sonnet-5-5" }, providers: { anthropic: { key: "ant" } } },
   paddle: { env: "sandbox", apiKey: "pdl", clientToken: "ctok", webhookSecret: "whsec", pricePro: "pri_pro", priceTeam: "pri_team" },
-  plans: { free: { liveSessions: 3, liveSessionMinutes: 45, dictateMinutes: 60 }, pro: { liveMinutes: 1800, dictateMinutes: 1200 } }
+  plans: { free: { liveSessions: 3, liveSessionMinutes: 45, dictateMinutes: 60 }, pro: { liveMinutes: 1200, dictateMinutes: 1200 } }
 };
 
 let server, base, db, cookie = "";
@@ -92,7 +92,7 @@ test("live session: token, advise, debrief, and nothing logged", async () => {
   assert.equal(tok.status, 200);
   assert.match(tok.json.url, /^wss:\/\/streaming\.eu\.assemblyai\.com\/v3\/ws\?/);
   assert.match(tok.json.url, /token=tmp_abc/);
-  assert.match(tok.json.url, /speaker_labels=true/);
+  assert.doesNotMatch(tok.json.url, /speaker_labels/, "speaker labels off by default (they cost extra)");
   const minted = JSON.parse(calls.find((c) => c.url.includes("assemblyai")).body);
   assert.equal(minted.product, "streaming");
 

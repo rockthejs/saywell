@@ -39,11 +39,11 @@ ${mode === "room" ? "This is an in-person meeting recorded from one microphone, 
 Facts and notes OUR SIDE can use:
 ${b.notes || "none"}
 
-Cards already shown (do not repeat or rephrase):
-${(Array.isArray(shown) ? shown : []).slice(-20).map((s) => "- " + clip(s, 200)).join("\n") || "none"}
-
 Transcript so far, oldest first. The last line was just spoken:
 ${clipMiddle(transcript, 30000)}
+
+Cards already shown (do not repeat or rephrase):
+${(Array.isArray(shown) ? shown : []).slice(-20).map((s) => "- " + clip(s, 200)).join("\n") || "none"}
 
 Decide whether to show ONE card now.`;
 }

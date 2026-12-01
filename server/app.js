@@ -3,7 +3,8 @@ import { readFile, stat } from "node:fs/promises";
 import { join, normalize, extname, resolve } from "node:path";
 import { signSession, verifySession, sessionCookie, clearCookie, newLoginToken, hashToken, validEmail, sendLoginEmail } from "./auth.js";
 import { verifyPaddleSignature, applySubscriptionEvent, planFor, remaining, portalUrl, paddleApiBase } from "./billing.js";
-import { sttSocketUrl, claudeText, claudeStream, parseJsonReply } from "./providers.js";
+import { sttSocketUrl } from "./providers.js";
+import { complete, stream, notReady, parseJsonReply } from "./llm.js";
 import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser } from "./prompts.js";
 
 const PUBLIC = resolve("public");
@@ -193,7 +194,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       if (!config.assembly.key) throw new HttpError(503, "Speech service isn't configured on this server.");
       const r = remaining(db, user, s.kind, config.plans, s.seconds);
       if (r.left <= 0) throw new HttpError(402, "You've reached your limit.");
-      const url = await sttSocketUrl({ assembly: config.assembly, maxSessionSeconds: r.left, speakerLabels: stream === "them" || stream === "room", fetchImpl });
+      const url = await sttSocketUrl({ assembly: config.assembly, maxSessionSeconds: r.left, speakerLabels: config.assembly.speakerLabels && (stream === "them" || stream === "room"), fetchImpl });
       send(res, 200, { url });
     },
 
@@ -203,8 +204,8 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const body = await readJson(req, 96 * 1024);
       activeSession(user, body.sessionId, "live");
       if (!allow(`advise:${user.id}`, 1, 6000)) return send(res, 200, { card: null, skipped: "rate" });
-      if (!config.anthropic.key) throw new HttpError(503, "AI isn't configured on this server.");
-      const text = await claudeText({ anthropic: config.anthropic, model: config.anthropic.liveModel, system: ADVISOR_SYSTEM, user: advisorUser(body), maxTokens: 300, fetchImpl });
+      if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
+      const text = await complete({ ai: config.ai, job: "live", system: ADVISOR_SYSTEM, user: advisorUser(body), maxTokens: 300, fetchImpl });
       send(res, 200, { card: parseJsonReply(text) });
     },
 
@@ -213,13 +214,13 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const user = requireUser(req);
       const body = await readJson(req, 400 * 1024);
       if (!allow(`debrief:${user.id}`, 6, 60 * 60000)) throw new HttpError(429, "Too many debriefs this hour. Try again later.");
-      if (!config.anthropic.key) throw new HttpError(503, "AI isn't configured on this server.");
+      if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
       res.statusCode = 200;
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("X-Accel-Buffering", "no");
       try {
-        await claudeStream({ anthropic: config.anthropic, model: config.anthropic.debriefModel, system: DEBRIEF_SYSTEM, user: debriefUser(body), maxTokens: 900, fetchImpl, onText: (t) => res.write(t) });
+        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser(body), maxTokens: 900, fetchImpl, onText: (t) => res.write(t) });
       } catch { res.write("\n\n[The debrief stopped early. Try again.]"); }
       res.end();
     },

@@ -1,0 +1,153 @@
+// One interface over the AI providers Saywell can use.
+//
+//   anthropic   Anthropic's own API (needs a zero-retention agreement with Anthropic for the no-storage promise)
+//   openrouter  OpenRouter, always with zero data retention enforced on every request
+//   ollama      a local Ollama server (client installs: nothing leaves the building)
+//   openai      any other OpenAI-compatible server (vLLM, LM Studio, a hosted endpoint)
+//
+// Each job ("live" cards, "debrief") picks its own provider and model, so you can run fast, cheap cards
+// and a stronger debrief, or test two models against each other.
+
+const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
+
+export const DEFAULT_MODELS = {
+  anthropic:  { live: "claude-haiku-5-5",            debrief: "claude-sonnet-5-5" },
+  openrouter: { live: "anthropic/claude-haiku-5.5",  debrief: "anthropic/claude-sonnet-5.5" },
+  ollama:     { live: "gemma4:26b",                  debrief: "gemma4:31b" },
+  openai:     { live: "",                            debrief: "" }
+};
+
+/** Build the AI section of the config from environment variables. */
+export function aiConfigFromEnv(env) {
+  const providers = {
+    anthropic: { key: env.ANTHROPIC_API_KEY || "" },
+    openrouter: {
+      key: env.OPENROUTER_API_KEY || "",
+      baseUrl: (env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, ""),
+      // e.g. "google-vertex/europe,amazon-bedrock/eu-west-1" to prefer EU-hosted zero-retention endpoints
+      order: (env.OPENROUTER_PROVIDER_ORDER || "").split(",").map((s) => s.trim()).filter(Boolean),
+      referer: env.BASE_URL || "",
+      title: env.APP_NAME || "Saywell"
+    },
+    ollama: { baseUrl: (env.OLLAMA_BASE_URL || "http://localhost:11434/v1").replace(/\/$/, ""), key: env.OLLAMA_API_KEY || "" },
+    openai: { baseUrl: (env.OPENAI_COMPAT_BASE_URL || "").replace(/\/$/, ""), key: env.OPENAI_COMPAT_API_KEY || "" }
+  };
+  // Sensible default: OpenRouter if it has a key, otherwise Anthropic.
+  const fallback = providers.openrouter.key ? "openrouter" : "anthropic";
+  const pick = (job) => {
+    const provider = (env[`${job.toUpperCase()}_PROVIDER`] || fallback).toLowerCase();
+    const legacy = provider === "anthropic" && (job === "live" ? env.ANTHROPIC_LIVE_MODEL : env.ANTHROPIC_DEBRIEF_MODEL);
+    const model = env[`${job.toUpperCase()}_MODEL`] || legacy || (DEFAULT_MODELS[provider] || {})[job] || "";
+    return { provider, model };
+  };
+  return { live: pick("live"), debrief: pick("debrief"), providers };
+}
+
+/** Is this job ready to run? Returns null if yes, or a reason. */
+export function notReady(ai, job) {
+  const { provider, model } = ai[job];
+  const p = ai.providers[provider];
+  if (!p) return `Unknown AI provider "${provider}".`;
+  if (!model) return `No model set for ${job}.`;
+  if ((provider === "anthropic" || provider === "openrouter") && !p.key) return `${provider} API key missing.`;
+  if (provider === "openai" && !p.baseUrl) return "OPENAI_COMPAT_BASE_URL missing.";
+  return null;
+}
+
+function openaiRequest(ai, provider, model, system, user, maxTokens, stream) {
+  const p = ai.providers[provider];
+  const headers = { "Content-Type": "application/json" };
+  if (p.key) headers.Authorization = `Bearer ${p.key}`;
+  const body = {
+    model,
+    max_tokens: maxTokens,
+    stream,
+    messages: [{ role: "system", content: system }, { role: "user", content: user }]
+  };
+  if (provider === "openrouter") {
+    if (p.referer) headers["HTTP-Referer"] = p.referer;
+    if (p.title) headers["X-Title"] = p.title;
+    // Zero data retention is not optional: only route to endpoints that keep nothing.
+    body.provider = { zdr: true, data_collection: "deny", ...(p.order.length ? { order: p.order } : {}) };
+  }
+  if (provider === "ollama") body.options = { temperature: 0.2 };
+  return { url: `${p.baseUrl}/chat/completions`, init: { method: "POST", headers, body: JSON.stringify(body) } };
+}
+
+function anthropicRequest(ai, model, system, user, maxTokens, stream) {
+  return {
+    url: ANTHROPIC_URL,
+    init: {
+      method: "POST",
+      headers: { "x-api-key": ai.providers.anthropic.key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model, max_tokens: maxTokens, system, stream, messages: [{ role: "user", content: user }] })
+    }
+  };
+}
+
+function fail(res, provider) {
+  const e = new Error(`${provider} ${res.status}`);
+  e.status = res.status;
+  return e;
+}
+
+/** Ask for a complete reply. */
+export async function complete({ ai, job, system, user, maxTokens = 400, fetchImpl = fetch, signal }) {
+  const { provider, model } = ai[job];
+  const req = provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, false) : openaiRequest(ai, provider, model, system, user, maxTokens, false);
+  const res = await fetchImpl(req.url, { ...req.init, signal });
+  if (!res.ok) throw fail(res, provider);
+  const json = await res.json();
+  if (provider === "anthropic") return (json.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+  const msg = json.choices && json.choices[0] && json.choices[0].message;
+  return (msg && (typeof msg.content === "string" ? msg.content : "")) || "";
+}
+
+/** Stream a reply, calling onText(delta) as text arrives. */
+export async function stream({ ai, job, system, user, maxTokens = 900, onText, fetchImpl = fetch, signal }) {
+  const { provider, model } = ai[job];
+  const req = provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, true) : openaiRequest(ai, provider, model, system, user, maxTokens, true);
+  const res = await fetchImpl(req.url, { ...req.init, signal });
+  if (!res.ok || !res.body) throw fail(res, provider);
+  const decoder = new TextDecoder();
+  let buf = "", inThink = false;
+  const emit = (t) => {
+    // Hide <think>…</think> reasoning that some local models print before the answer.
+    let out = "";
+    for (const part of t.split(/(<\/?think>)/)) {
+      if (part === "<think>") inThink = true;
+      else if (part === "</think>") inThink = false;
+      else if (!inThink) out += part;
+    }
+    if (out) onText(out);
+  };
+  for await (const chunk of res.body) {
+    buf += decoder.decode(chunk, { stream: true });
+    let i;
+    while ((i = buf.search(/\r?\n\r?\n/)) >= 0) {
+      const evt = buf.slice(0, i); buf = buf.slice(i).replace(/^\r?\n\r?\n/, "");
+      for (const line of evt.split(/\r?\n/)) {
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const data = JSON.parse(payload);
+          if (provider === "anthropic") {
+            if (data.type === "content_block_delta" && data.delta && data.delta.type === "text_delta") emit(data.delta.text);
+          } else {
+            const d = data.choices && data.choices[0] && data.choices[0].delta;
+            if (d && typeof d.content === "string" && d.content) emit(d.content);
+          }
+        } catch { /* keep-alive or comment line */ }
+      }
+    }
+  }
+}
+
+/** Pull the first JSON object out of a model reply, ignoring any <think> block or code fences. */
+export function parseJsonReply(text) {
+  const clean = String(text).replace(/<think>[\s\S]*?<\/think>/g, "");
+  const m = clean.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]); } catch { return null; }
+}

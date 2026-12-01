@@ -1,6 +1,7 @@
 // All settings come from environment variables. See .env.example and README.md.
 import { randomBytes } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
+import { aiConfigFromEnv } from "./llm.js";
 
 // Minimal .env loader so local runs need no extra packages.
 if (existsSync(".env")) {
@@ -35,14 +36,13 @@ export const config = {
   assembly: {
     key: env.ASSEMBLYAI_API_KEY || "",
     zone: env.ASSEMBLYAI_ZONE || "eu",              // eu | us | global
-    model: env.ASSEMBLYAI_MODEL || "universal-streaming-english"
+    model: env.ASSEMBLYAI_MODEL || "universal-streaming-english",
+    // Speaker labels cost extra ($0.12/hour) and the adviser doesn't need them, so they're off unless asked for.
+    speakerLabels: env.ASSEMBLYAI_SPEAKER_LABELS === "1"
   },
 
-  anthropic: {
-    key: env.ANTHROPIC_API_KEY || "",
-    liveModel: env.ANTHROPIC_LIVE_MODEL || "claude-haiku-5-5",
-    debriefModel: env.ANTHROPIC_DEBRIEF_MODEL || "claude-sonnet-5-5"
-  },
+  // AI for live cards and debriefs. See server/llm.js and README "Choosing the AI".
+  ai: aiConfigFromEnv(env),
 
   paddle: {
     env: env.PADDLE_ENV === "production" ? "production" : "sandbox",
@@ -56,7 +56,7 @@ export const config = {
   // Fair-use limits, per calendar month.
   plans: {
     free: { liveSessions: 3, liveSessionMinutes: 45, dictateMinutes: 60 },
-    pro:  { liveMinutes: Number(env.PRO_LIVE_MINUTES || 1800), dictateMinutes: Number(env.PRO_DICTATE_MINUTES || 1200) }
+    pro:  { liveMinutes: Number(env.PRO_LIVE_MINUTES || 1200), dictateMinutes: Number(env.PRO_DICTATE_MINUTES || 1200) }
   }
 };
 
