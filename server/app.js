@@ -107,6 +107,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
           : { kind: "minutes", used: Math.round(live.used / 60), limit: Math.round(live.limit / 60) },
         dictate: { kind: "minutes", used: Math.round(dictate.used / 60), limit: Math.round(dictate.limit / 60) }
       },
+      speech: { cloud: !!config.assembly.key },
       paddle: { env: config.paddle.env, clientToken: config.paddle.clientToken, pricePro: config.paddle.pricePro, priceTeam: config.paddle.priceTeam },
       appName: config.appName,
       userId: user.id

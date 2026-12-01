@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saywell speech check</title>
+<link rel="stylesheet" href="/css/app.css">
+<script type="module" src="/js/speech-check.js"></script>
+</head>
+<body>
+<div class="wrap" style="padding-top:24px;max-width:860px">
+  <a class="logo" href="/"><i></i>Saywell</a>
+  <h1 style="font-size:40px;margin:18px 0 10px">Speech check</h1>
+  <p class="muted" style="max-width:62ch">Tests whether this browser can run free on-device speech on your mic and a shared tab at the same time. Open a YouTube video or a test call in another tab, press Start, share that tab with "Also share tab audio" ticked, and talk over it. Nothing is sent anywhere.</p>
+  <div class="panel stack" style="margin-top:18px">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <select id="lang" style="width:auto"><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option></select>
+      <button class="btn red" type="button" id="start">Start check</button>
+      <button class="btn ghost" type="button" id="stop" disabled>Stop</button>
+      <span class="note" id="avail" style="margin:0"></span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div><h3>Your mic <span class="badge" id="micState">idle</span></h3><div class="out" id="micOut" style="min-height:160px"></div></div>
+      <div><h3>Shared tab <span class="badge" id="tabState">idle</span></h3><div class="out" id="tabOut" style="min-height:160px"></div></div>
+    </div>
+    <p class="note" id="verdict"></p>
+  </div>
+</div>
+</body>
+</html>

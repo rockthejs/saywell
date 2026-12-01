@@ -2,6 +2,7 @@
 import { api, $, esc, toast, store, copyText } from "./api.js";
 import { clean, DEFAULT_DICT, DEFAULT_SNIPS } from "./cleanup.js";
 import { audioContext, getMic, SpeechStream, startHeartbeat } from "./capture.js";
+import { LocalSpeechStream, ensureLocal } from "./local-speech.js";
 
 let D = null, showEdits = false, account = null;
 const opts = () => ({ dict: $("#dDict").value, snips: $("#dSnips").value, fillers: true, numbers: true, caps: true });
@@ -40,11 +41,15 @@ async function toggle() {
   if (D) return stop();
   $("#dStatus").textContent = "Starting…";
   try {
+    const localReady = ensureLocal(navigator.language && navigator.language.startsWith("en-US") ? "en-US" : "en-GB");
     const mic = await getMic();
     const session = await api("/api/sessions/start", { kind: "dictate" });
     const ctx = await audioContext();
-    const stream = new SpeechStream({
-      ctx, media: mic, sessionId: session.id, stream: "dictate",
+    const useLocal = await localReady;
+    if (!useLocal && !(account.speech && account.speech.cloud)) throw new Error("Dictation needs Chrome or Edge on a computer.");
+    const Engine = useLocal ? LocalSpeechStream : SpeechStream;
+    const stream = new Engine({
+      ctx, media: mic, sessionId: session.id, stream: "dictate", lang: navigator.language && navigator.language.startsWith("en-US") ? "en-US" : "en-GB",
       onPartial: (t) => { $("#dPartial").textContent = t; },
       onTurn: ({ text }) => {
         const raw = $("#dRaw");

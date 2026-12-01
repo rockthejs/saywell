@@ -3,6 +3,7 @@
 import { api, $, $$, esc, toast, store, copyText, download } from "./api.js";
 import { AdvisorEngine, KINDS, mmss } from "./engine.js";
 import { audioContext, getMic, getMeetingTab, SpeechStream, startHeartbeat } from "./capture.js";
+import { LocalSpeechStream, localAvailability, ensureLocal } from "./local-speech.js";
 
 let account = null;
 let sens = "balanced";
@@ -17,6 +18,29 @@ const brief = () => ({
 });
 const mode = () => ($$('input[name="mode"]').find((r) => r.checked) || {}).value || "call";
 const firstName = (s) => (s.split(/[,(]/)[0] || "You").trim() || "You";
+const speechChoice = () => ($$('input[name="engine"]').find((r) => r.checked) || {}).value || "local";
+const speechLang = () => $("#speechLang").value || "en-GB";
+let localState = "unavailable";
+
+/** Show whether free on-device speech is ready, needs a one-off download, or isn't available here. */
+async function refreshSpeechStatus() {
+  localState = await localAvailability(speechLang());
+  const local = $('input[name="engine"][value="local"]'), cloud = $('input[name="engine"][value="cloud"]');
+  const paid = account && account.plan !== "free";
+  const cloudOk = account && account.speech && account.speech.cloud;
+  const msg = {
+    available: "Free on-device speech is ready in this browser.",
+    downloadable: "This browser will download a free speech pack the first time (a one-off).",
+    downloading: "The free speech pack is downloading in the background.",
+    unavailable: cloudOk ? "This browser doesn't have on-device speech, so Saywell will use cloud speech." : "This browser doesn't have on-device speech. Use Chrome or Edge on a computer."
+  }[localState];
+  $("#speechStatus").textContent = msg;
+  local.disabled = localState === "unavailable";
+  cloud.disabled = !cloudOk || (!paid && localState !== "unavailable");
+  $("#cloudNote").textContent = !cloudOk ? "Not set up on this server." : paid ? "Best accuracy and custom words. Audio is processed by our speech provider and not kept." : "Pro and Team plans.";
+  if (local.disabled && !cloud.disabled) cloud.checked = true;
+  if (cloud.disabled && !local.disabled) local.checked = true;
+}
 
 /* ---------- setup ---------- */
 export function initLive(me) {
@@ -44,6 +68,8 @@ export function initLive(me) {
     call.closest("label").querySelector("span").textContent = "Needs Chrome or Edge on a computer.";
     $("#callTip").hidden = true;
   }
+  $("#speechLang").addEventListener("change", refreshSpeechStatus);
+  refreshSpeechStatus();
   $("#startBtn").addEventListener("click", start);
   $("#endBtn").addEventListener("click", () => end());
   $("#popBtn").addEventListener("click", popOut);
@@ -83,14 +109,18 @@ async function start() {
   let tab = null, mic = null;
   $("#startBtn").disabled = true;
   try {
-    // Screen sharing must be requested straight from the click, before anything else is awaited.
+    // Language-pack downloads and screen sharing both need the click, so start the download without waiting for it.
+    const wantLocal = speechChoice() === "local";
+    const localReady = wantLocal ? ensureLocal(speechLang()) : Promise.resolve(false);
     if (m === "call") {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw Object.assign(new Error("Sharing a meeting tab needs Chrome or Edge on a computer. Use “In the room” on this device."), { friendly: true });
       tab = await getMeetingTab();
     }
     mic = await getMic();
     const session = await api("/api/sessions/start", { kind: "live" });
-    await begin({ m, tab, mic, session });
+    const useLocal = wantLocal && (await localReady);
+    if (wantLocal && !useLocal && !(account.speech && account.speech.cloud)) throw Object.assign(new Error("Free on-device speech isn't available in this browser yet. Try Chrome or Edge, or wait for the speech pack to finish downloading."), { friendly: true });
+    await begin({ m, tab, mic, session, engineName: useLocal ? "local" : "cloud" });
   } catch (e) {
     [tab, mic].forEach((s) => s && s.getTracks().forEach((t) => t.stop()));
     $("#startBtn").disabled = false;
@@ -101,24 +131,24 @@ async function start() {
   }
 }
 
-async function begin({ m, tab, mic, session }) {
+async function begin({ m, tab, mic, session, engineName }) {
   const b = brief();
   const engine = new AdvisorEngine({ sensitivity: sens, audience: b.audience, mode: m });
   const ctx = await audioContext();
   const t0 = performance.now();
   M = { state: "live", mode: m, brief: b, engine, ctx, tab, mic, sessionId: session.id, startedAt: Date.now(), t0,
-        streams: [], partial: {}, thinking: false, timers: [], pip: null, ended: false, debrief: "" };
+        streams: {}, partial: {}, thinking: false, timers: [], pip: null, ended: false, debrief: "", engineName };
   const now = () => (performance.now() - t0) / 1000;
   M.now = now;
 
   $("#transcript").innerHTML = `<li class="empty">Listening. The transcript appears here as people speak.</li>`;
   $("#log").innerHTML = ""; renderHud(); renderStats();
   $("#lvlThemWrap").hidden = m !== "call";
+  $("#engineBadge").textContent = engineName === "local" ? "On-device speech" : "Cloud speech";
   show("live");
 
   const us = firstName(b.ourSide);
-  const mk = (stream, media, side, label) => new SpeechStream({
-    ctx, media, sessionId: session.id, stream,
+  const callbacks = (side, label) => ({
     onLevel: (rms) => { const el = $(side === "them" ? "#lvlThem" : "#lvlUs"); if (el) el.style.width = Math.min(100, rms * 600) + "%"; },
     onPartial: (text) => { M.partial[side] = text; if (text) engine.activity(side, now()); renderPartials(); },
     onTurn: ({ text, speaker, durationMs }) => {
@@ -126,16 +156,34 @@ async function begin({ m, tab, mic, session }) {
       const who = side === "us" ? us : side === "room" ? (speaker ? `Speaker ${speaker}` : "Room") : (speaker ? `${label} ${speaker}` : label);
       onTurn({ side, who, text, start, end });
     },
-    onState: (s, detail) => setConn(side, s, detail)
+    onState: (s, detail, code) => {
+      // If on-device speech can't handle this stream (for example two recognisers at once), move it to the cloud.
+      if (s === "error" && M && M.state === "live" && M.streams[side] instanceof LocalSpeechStream && account.speech && account.speech.cloud) {
+        swapToCloud(side, label, media(side));
+        return;
+      }
+      setConn(side, s, detail);
+    }
   });
+  const media = (side) => (side === "them" ? tab : mic);
+  const make = (kind, side, label) => kind === "local"
+    ? new LocalSpeechStream({ media: media(side), lang: speechLang(), ctx, ...callbacks(side, label) })
+    : new SpeechStream({ ctx, media: media(side), sessionId: session.id, stream: side, ...callbacks(side, label) });
 
-  if (m === "call") {
-    M.streams.push(mk("us", mic, "us"), mk("them", tab, "them", "Them"));
-    tab.getVideoTracks().concat(tab.getAudioTracks()).forEach((t) => t.addEventListener("ended", () => M && M.state === "live" && end("Screen sharing stopped, so the meeting ended.")));
-  } else {
-    M.streams.push(mk("room", mic, "room"));
+  async function swapToCloud(side, label) {
+    const old = M.streams[side];
+    await old.stop();
+    M.streams[side] = make("cloud", side, label);
+    toast(`${side === "us" ? "Your mic" : side === "them" ? "Meeting audio" : "The room mic"} switched to cloud speech.`);
+    $("#engineBadge").textContent = "Mixed speech";
+    await M.streams[side].start();
   }
-  for (const s of M.streams) await s.start();
+  M.labels = { us: undefined, them: "Them", room: undefined };
+
+  const sides = m === "call" ? ["us", "them"] : ["room"];
+  for (const side of sides) M.streams[side] = make(engineName, side, M.labels[side]);
+  if (m === "call") tab.getVideoTracks().concat(tab.getAudioTracks()).forEach((t) => t.addEventListener("ended", () => M && M.state === "live" && end("Screen sharing stopped, so the meeting ended.")));
+  for (const side of sides) await M.streams[side].start();
 
   M.hb = startHeartbeat(session.id, (e) => { if (M && M.state === "live") end(e.message || "Session limit reached."); });
   M.timers.push(setInterval(() => {
@@ -269,7 +317,7 @@ async function end(reason) {
   if (!M || M.state !== "live") return;
   M.state = "done";
   M.timers.forEach(clearInterval);
-  await Promise.all(M.streams.map((s) => s.stop()));
+  await Promise.all(Object.values(M.streams).map((s) => s.stop()));
   [M.tab, M.mic].forEach((s) => s && s.getTracks().forEach((t) => t.stop()));
   if (M.pip) M.pip.close();
   M.ctx.close().catch(() => {});

@@ -6,7 +6,7 @@ import { initDictate, usage as dictateUsage } from "./dictate.js";
 let me = null;
 const PLAN_COPY = {
   free: { name: "Free", price: "£0", per: "", bullets: ["3 meetings a month, 45 minutes each", "60 minutes of dictation", "Debrief after every meeting"] },
-  pro:  { name: "Pro", price: "£12", per: "a month", bullets: ["Up to 30 hours of meetings a month", "20 hours of dictation", "Pop-out card over your call"] },
+  pro:  { name: "Pro", price: "£12", per: "a month", bullets: ["Up to 20 hours of meetings a month", "20 hours of dictation", "High-accuracy speech option", "Pop-out card over your call"] },
   team: { name: "Team", price: "£20", per: "per seat a month", bullets: ["Everything in Pro", "Shared briefs for pitches", "Priority support"] }
 };
 
