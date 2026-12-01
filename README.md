@@ -164,7 +164,7 @@ docs/           setup, test plan, legal drafts, name research
 ## What's been tested, and what to test first
 
 Tested:
-- 39 automated tests (including the client edition with stand-in Open WebUI, Parakeet and Ollama): both engines, auth, Paddle signature checks and plan changes, usage limits, origin checks, and that nothing reaches the logs or the database.
+- 41 automated tests (including the client edition with stand-in Open WebUI, Parakeet and Ollama): both engines, auth, Paddle signature checks and plan changes, usage limits, origin checks, and that nothing reaches the logs or the database.
 - A full browser run in headless Chrome with a fake mic, a fake meeting tab and a fake speech service: sign-in, brief, live meeting, cards, feedback, debrief, account page and dictation.
 
 Not yet tested against the real services. Check these first with your own keys:

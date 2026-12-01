@@ -56,6 +56,15 @@
             <div class="field"><label for="theirSide">Their side</label><input type="text" id="theirSide" placeholder="Helen (COO), David (Finance)"></div>
           </div>
           <label class="check"><input type="checkbox" id="rememberBrief"> Remember this brief on this device</label>
+          <div class="brief-lib" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--rule);padding-top:12px">
+            <select id="briefList" aria-label="Saved briefs" style="flex:1;min-width:160px"><option value="">Saved briefs</option></select>
+            <button class="chip" type="button" id="briefSave">Save</button>
+            <button class="chip" type="button" id="briefExport">Share as file</button>
+            <button class="chip" type="button" id="briefImport">Open file</button>
+            <button class="chip" type="button" id="briefDelete" hidden>Delete</button>
+            <input type="file" id="briefFile" accept="application/json,.json" hidden>
+            <span class="note" style="margin:0;flex-basis:100%">Saved briefs stay in this browser. To give one to a colleague, share it as a file.</span>
+          </div>
         </form>
 
         <div class="stack">

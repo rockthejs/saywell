@@ -174,7 +174,7 @@ export class AdvisorEngine {
     const type = KINDS[v.type] ? v.type : "add";
     const text = v.text.trim().slice(0, 160);
     if (this.cards.some((c) => c.text.toLowerCase() === text.toLowerCase())) return null;
-    return this.showCard({ type, text, why: String(v.why || "").slice(0, 160), source: String(v.source || "").slice(0, 120), origin: "ai" }, now, true);
+    return this.showCard({ type, text, why: String(v.why || "").slice(0, 160), source: String(v.source || "").slice(0, 120), fromDocs: v.fromDocs === true, origin: "ai" }, now, true);
   }
 
   resolves(q, t) {

@@ -145,6 +145,7 @@ test("adviser searches company documents with the user's own token; only manager
   const r = await call("sam", "POST", "/api/advise", { sessionId: s.json.id, brief: { goal: "win" }, transcript: "00:10 Them A (THEM): What is the pressure rating on the V-200?", shown: [] });
   assert.equal(r.status, 200);
   assert.equal(r.json.card.source, "valve-specs.pdf");
+  assert.equal(r.json.card.fromDocs, true, "cards from company documents are labelled as such");
   const search = seen.searches.at(-1);
   assert.equal(search.auth, "Bearer tok-u-sam");
   assert.deepEqual(search.ids, ["kb-specs"], "non-managers never search the Meetings knowledge base");

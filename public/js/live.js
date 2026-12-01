@@ -4,6 +4,7 @@ import { api, $, $$, esc, toast, store, copyText, download } from "./api.js";
 import { AdvisorEngine, KINDS, mmss } from "./engine.js";
 import { audioContext, getMic, getMeetingTab, SpeechStream, startHeartbeat } from "./capture.js";
 import { LocalSpeechStream, localAvailability, ensureLocal } from "./local-speech.js";
+import { upsertBrief, briefToFile, briefFromFile, briefName, fileNameFor } from "./briefs.js";
 
 let account = null;
 let sens = "balanced";
@@ -45,6 +46,58 @@ async function refreshSpeechStatus() {
   if (cloud.disabled && !local.disabled) local.checked = true;
 }
 
+/* ---------- saved briefs (this browser only) ---------- */
+function fillBrief(b) {
+  $("#goal").value = b.goal || ""; $("#audience").value = b.audience || "mixed"; $("#notes").value = b.notes || "";
+  $("#ourSide").value = b.ourSide || ""; $("#theirSide").value = b.theirSide || "";
+  if ($("#rememberBrief").checked) store.set("brief", brief());
+}
+function drawBriefList(selected = "") {
+  const list = store.get("briefs", []);
+  $("#briefList").innerHTML = `<option value="">${list.length ? "Saved briefs" : "No saved briefs yet"}</option>` +
+    list.map((x) => `<option value="${esc(x.name)}"${x.name === selected ? " selected" : ""}>${esc(x.name)}</option>`).join("");
+  $("#briefDelete").hidden = !selected;
+}
+function initBriefLibrary() {
+  drawBriefList();
+  $("#briefList").addEventListener("change", (e) => {
+    const hit = store.get("briefs", []).find((x) => x.name === e.target.value);
+    if (hit) { fillBrief(hit.brief); toast(`Loaded "${hit.name}".`); }
+    $("#briefDelete").hidden = !hit;
+  });
+  $("#briefSave").addEventListener("click", () => {
+    const b = brief();
+    if (!b.goal && !b.notes) { toast("Add a goal or some notes first."); return; }
+    const name = briefName(b, $("#briefList").value || $("#meetingTitle").value);
+    store.set("briefs", upsertBrief(store.get("briefs", []), name, b));
+    drawBriefList(name); toast(`Saved "${name}" in this browser.`);
+  });
+  $("#briefExport").addEventListener("click", () => {
+    const b = brief();
+    if (!b.goal && !b.notes) { toast("Add a goal or some notes first."); return; }
+    const name = briefName(b, $("#briefList").value || $("#meetingTitle").value);
+    download(fileNameFor(name), briefToFile(name, b));
+  });
+  $("#briefImport").addEventListener("click", () => $("#briefFile").click());
+  $("#briefFile").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    if (f.size > 64 * 1024) { toast("That file is too big to be a Saywell brief."); return; }
+    try {
+      const { name, brief: b } = briefFromFile(await f.text());
+      fillBrief(b);
+      store.set("briefs", upsertBrief(store.get("briefs", []), name, b));
+      drawBriefList(name); toast(`Opened "${name}".`);
+    } catch (err) { toast(err.message); }
+  });
+  $("#briefDelete").addEventListener("click", () => {
+    const name = $("#briefList").value;
+    store.set("briefs", store.get("briefs", []).filter((x) => x.name !== name));
+    drawBriefList(); toast(`Deleted "${name}".`);
+  });
+}
+
 /* ---------- setup ---------- */
 export function initLive(me) {
   account = me;
@@ -55,6 +108,7 @@ export function initLive(me) {
   }
   $("#rememberBrief").addEventListener("change", (e) => { if (!e.target.checked) store.del("brief"); else store.set("brief", brief()); });
   ["#goal", "#audience", "#notes", "#ourSide", "#theirSide"].forEach((s) => $(s).addEventListener("input", () => { if ($("#rememberBrief").checked) store.set("brief", brief()); }));
+  initBriefLibrary();
 
   const bindSens = (root) => $$("button", root).forEach((b) => b.addEventListener("click", () => {
     sens = b.dataset.s;
@@ -268,7 +322,7 @@ function addCard(c) {
   renderHud(c, true);
   const li = document.createElement("li");
   li.innerHTML = `<div class="meta"><span><span class="dot d-${c.type}"></span>${KINDS[c.type] || c.type}${c.origin === "ai" ? " · AI" : ""}</span><span>${mmss(c.t)}</span></div>
-    <div>${esc(c.text)}</div>${c.why ? `<div class="why">${esc(c.why)}</div>` : ""}${c.source ? `<div class="why">From your notes: ${esc(c.source)}</div>` : ""}
+    <div>${esc(c.text)}</div>${c.why ? `<div class="why">${esc(c.why)}</div>` : ""}${c.source ? `<div class="why">${c.fromDocs ? "From" : "From your notes"}: ${esc(c.source)}</div>` : ""}
     <div style="display:flex;gap:6px"><button class="chip" type="button" data-v="up" aria-pressed="false">Useful</button><button class="chip" type="button" data-v="down" aria-pressed="false">Noise</button></div>`;
   $$("button[data-v]", li).forEach((b) => b.addEventListener("click", () => {
     const before = c.fb;

@@ -248,7 +248,13 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         catch (e) { log(JSON.stringify({ level: "warn", msg: "knowledge search failed", status: e.status })); }
       }
       const text = await complete({ ai: config.ai, job: "live", system: ADVISOR_SYSTEM, user: advisorUser({ ...body, knowledge }), maxTokens: 300, fetchImpl });
-      send(res, 200, { card: parseJsonReply(text), sources: knowledge.length });
+      const card = parseJsonReply(text);
+      // Mark cards that drew on a company document so the card can say "From: <document>" rather than "From your notes".
+      if (card && card.source && knowledge.length) {
+        const src = String(card.source).toLowerCase();
+        card.fromDocs = knowledge.some((k) => { const name = String(k.source || "").toLowerCase(); return name && (src.includes(name) || name.includes(src)); });
+      }
+      send(res, 200, { card, sources: knowledge.length });
     },
 
     "POST /api/debrief": async (req, res) => {
