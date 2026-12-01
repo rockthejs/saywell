@@ -105,6 +105,8 @@ export class SpeechStream {
       }
     } else if (msg.type === "Termination") {
       this.onState("stopped");
+    } else if (msg.type === "Warning") {
+      // one sentence was lost; keep going
     } else if (msg.error) {
       this.onState("error", String(msg.error));
     }

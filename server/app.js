@@ -5,6 +5,9 @@ import { signSession, verifySession, sessionCookie, clearCookie, newLoginToken, 
 import { verifyPaddleSignature, applySubscriptionEvent, planFor, remaining, portalUrl, paddleApiBase } from "./billing.js";
 import { sttSocketUrl } from "./providers.js";
 import { complete, stream, notReady, parseJsonReply } from "./llm.js";
+import { createClientEdition } from "./client.js";
+import { acceptWebSocket } from "./ws.js";
+import { attachSpeechSocket } from "./stt-server.js";
 import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser } from "./prompts.js";
 
 const PUBLIC = resolve("public");
@@ -27,6 +30,11 @@ function limiter() {
 
 export function createApp({ config, db, fetchImpl = fetch, log = console.log }) {
   const allow = limiter();
+  const client = config.edition === "client" ? createClientEdition({ config, db, fetchImpl, log }) : null;
+  // Client installs have no plans or limits: it's their own hardware.
+  const rem = (user, kind, sessionSeconds = 0) => client
+    ? { plan: "client", left: 1e9, used: 0, limit: 0, sessionsLeft: 1e9 }
+    : remaining(db, user, kind, config.plans, sessionSeconds);
   const secure = config.baseUrl.startsWith("https://");
   const origin = () => new URL(config.baseUrl).origin;
 
@@ -79,6 +87,12 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     if (!u) throw new HttpError(401, "Please sign in again.");
     return u;
   }
+  function requireManager(req) {
+    const u = requireUser(req);
+    if (!client) throw new HttpError(404, "Not found.");
+    if (!u.is_manager) throw new HttpError(403, "Only management can see saved meetings.");
+    return u;
+  }
   function checkOrigin(req) {
     const o = req.headers.origin;
     if (o && o !== origin()) throw new HttpError(403, "Cross-site request refused.");
@@ -93,21 +107,24 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
   }
 
   function me(user) {
-    const live = remaining(db, user, "live", config.plans);
-    const dictate = remaining(db, user, "dictate", config.plans);
+    const live = rem(user, "live");
+    const dictate = rem(user, "dictate");
     return {
       email: user.email,
-      plan: planFor(user),
+      plan: client ? "client" : planFor(user),
       status: user.subscription_status || null,
       periodEnd: user.period_end || null,
       canManageBilling: !!user.paddle_customer_id,
-      usage: {
+      edition: config.edition,
+      isManager: !!(client && user.is_manager),
+      displayName: user.display_name || "",
+      usage: client ? { live: { kind: "unlimited" }, dictate: { kind: "unlimited" } } : {
         live: live.plan === "free"
           ? { kind: "sessions", used: live.used, limit: live.limit, sessionMinutes: config.plans.free.liveSessionMinutes }
           : { kind: "minutes", used: Math.round(live.used / 60), limit: Math.round(live.limit / 60) },
         dictate: { kind: "minutes", used: Math.round(dictate.used / 60), limit: Math.round(dictate.limit / 60) }
       },
-      speech: { cloud: !!config.assembly.key },
+      speech: { cloud: client ? true : !!config.assembly.key, server: !!client },
       paddle: { env: config.paddle.env, clientToken: config.paddle.clientToken, pricePro: config.paddle.pricePro, priceTeam: config.paddle.priceTeam },
       appName: config.appName,
       isAdmin: (config.adminEmails || []).includes(user.email),
@@ -120,6 +137,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
 
     "POST /api/auth/start": async (req, res) => {
       checkOrigin(req);
+      if (client) throw new HttpError(404, "Sign in with your Open WebUI account.");
       const { email: rawEmail } = await readJson(req, 2048);
       const email = String(rawEmail || "").trim().toLowerCase();
       if (!validEmail(email)) throw new HttpError(400, "That email doesn't look right. Check it and try again.");
@@ -143,6 +161,20 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       res.end();
     },
 
+    "POST /api/auth/owui": async (req, res) => {
+      checkOrigin(req);
+      if (!client) throw new HttpError(404, "Not found.");
+      const { email, password } = await readJson(req, 4096);
+      const em = String(email || "").trim().toLowerCase();
+      if (!validEmail(em) || !password) throw new HttpError(400, "Enter the email and password you use for Open WebUI.");
+      if (!allow(`owui-login:${ip(req)}`, 10, 15 * 60000)) throw new HttpError(429, "Too many attempts. Wait 15 minutes and try again.");
+      let user;
+      try { user = await client.signIn(em, String(password)); }
+      catch (e) { throw new HttpError(e.status === 400 || e.status === 401 || e.status === 403 ? 401 : 502, e.status === 400 || e.status === 401 || e.status === 403 ? "That email and password didn't work in Open WebUI." : "Couldn't reach Open WebUI. Try again in a minute."); }
+      res.setHeader("Set-Cookie", sessionCookie(signSession(user.id, config.sessionSecret, 7), { secure, days: 7 }));
+      send(res, 200, { ok: true });
+    },
+
     "POST /api/auth/logout": async (req, res) => {
       res.setHeader("Set-Cookie", clearCookie(secure));
       send(res, 200, { ok: true });
@@ -155,7 +187,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const user = requireUser(req);
       const { kind } = await readJson(req, 1024);
       if (kind !== "live" && kind !== "dictate") throw new HttpError(400, "Unknown tool.");
-      const r = remaining(db, user, kind, config.plans);
+      const r = rem(user, kind);
       if (kind === "live" && r.plan === "free" && r.sessionsLeft <= 0) throw new HttpError(402, `You've used your ${config.plans.free.liveSessions} free meetings this month. Upgrade for unlimited meetings.`, { upgrade: true });
       if (r.left <= 0) throw new HttpError(402, kind === "live" ? "You've reached this month's meeting limit." : "You've used this month's dictation minutes.", { upgrade: r.plan === "free" });
       const id = db.startSession(user.id, kind);
@@ -172,7 +204,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const elapsed = Math.max(0, Math.min(Number(seconds) || 0, (Date.now() - s.last_beat) / 1000 + 5, 120));
       db.beat(s.id, elapsed);
       db.addUsage(user.id, s.kind, elapsed);
-      const r = remaining(db, user, s.kind, config.plans, s.seconds + elapsed);
+      const r = rem(user, s.kind, s.seconds + elapsed);
       if (r.left <= 0) { db.endSession(s.id); throw new HttpError(402, "You've reached your limit, so this session has stopped.", { upgrade: r.plan === "free" }); }
       send(res, 200, { remainingSeconds: r.left });
     },
@@ -193,8 +225,9 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       if (!["us", "them", "room", "dictate"].includes(stream)) throw new HttpError(400, "Unknown audio stream.");
       const s = activeSession(user, sessionId);
       if (!allow(`stt:${user.id}`, 20, 60000)) throw new HttpError(429, "Too many reconnects. Wait a minute.");
+      if (client) return send(res, 200, { url: client.speechUrl(user, s.id, stream, req.headers.host, secure || req.headers["x-forwarded-proto"] === "https") });
       if (!config.assembly.key) throw new HttpError(503, "Speech service isn't configured on this server.");
-      const r = remaining(db, user, s.kind, config.plans, s.seconds);
+      const r = rem(user, s.kind, s.seconds);
       if (r.left <= 0) throw new HttpError(402, "You've reached your limit.");
       const url = await sttSocketUrl({ assembly: config.assembly, maxSessionSeconds: r.left, speakerLabels: config.assembly.speakerLabels && (stream === "them" || stream === "room"), fetchImpl });
       send(res, 200, { url });
@@ -207,8 +240,15 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       activeSession(user, body.sessionId, "live");
       if (!allow(`advise:${user.id}`, 1, 6000)) return send(res, 200, { card: null, skipped: "rate" });
       if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
-      const text = await complete({ ai: config.ai, job: "live", system: ADVISOR_SYSTEM, user: advisorUser(body), maxTokens: 300, fetchImpl });
-      send(res, 200, { card: parseJsonReply(text) });
+      let knowledge = [];
+      if (client) {
+        // Search what was just said against the company's own documents, with this user's permissions.
+        const query = String(body.transcript || "").split("\n").slice(-3).map((l) => l.replace(/^\d\d:\d\d [^:]*: /, "")).join(" ").slice(-500);
+        try { knowledge = await client.knowledge(user, query); }
+        catch (e) { log(JSON.stringify({ level: "warn", msg: "knowledge search failed", status: e.status })); }
+      }
+      const text = await complete({ ai: config.ai, job: "live", system: ADVISOR_SYSTEM, user: advisorUser({ ...body, knowledge }), maxTokens: 300, fetchImpl });
+      send(res, 200, { card: parseJsonReply(text), sources: knowledge.length });
     },
 
     "POST /api/debrief": async (req, res) => {
@@ -221,10 +261,23 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("X-Accel-Buffering", "no");
+      let full = "";
+      const write = (t) => { full += t; try { res.write(t); } catch { /* the browser left; keep going so the meeting still saves */ } };
+      let ok = true;
       try {
-        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser(body), maxTokens: 900, fetchImpl, onText: (t) => res.write(t) });
-      } catch { res.write("\n\n[The debrief stopped early. Try again.]"); }
-      res.end();
+        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser(body), maxTokens: 900, fetchImpl, onText: write });
+      } catch { ok = false; try { res.write("\n\n[The debrief stopped early. Try again.]"); } catch { /* gone */ } }
+      if (client && body.save) {
+        // Client edition: save transcript, cards and debrief for management, even if the debrief failed.
+        try {
+          await client.saveMeeting(user, { title: body.title, brief: body.brief, transcript: body.transcript, cards: body.cards, debrief: ok ? full : "(debrief failed)" });
+          try { res.write("\n\n[Saved for management]"); } catch { /* gone */ }
+        } catch (e) {
+          log(JSON.stringify({ level: "error", msg: "meeting save failed", error: String(e.message).slice(0, 200) }));
+          try { res.write("\n\n[This meeting could not be saved. Tell your Saywell administrator.]"); } catch { /* gone */ }
+        }
+      }
+      try { res.end(); } catch { /* gone */ }
     },
 
     "POST /api/feedback": async (req, res) => {
@@ -233,6 +286,36 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const { type, origin: o, value } = await readJson(req, 512);
       if (["ask", "add", "answer", "clarify", "pace", "close"].includes(type) && ["rule", "ai"].includes(o) && ["up", "down"].includes(value)) db.addFeedback(type, o, value);
       send(res, 200, { ok: true });
+    },
+
+    "GET /api/meetings": async (req, res) => {
+      const user = requireManager(req);
+      send(res, 200, { meetings: db.meetings().map((m) => ({ id: m.id, title: m.title, runBy: m.runner_email, createdAt: m.created_at, expiresAt: m.expires_at, keep: !!m.keep })), retentionDays: config.client.retentionDays });
+    },
+
+    "GET /api/meetings/view": async (req, res, url) => {
+      const user = requireManager(req);
+      const m = db.meeting(url.searchParams.get("id") || "");
+      if (!m) throw new HttpError(404, "That meeting doesn't exist or has been deleted.");
+      const text = await client.owui.fileText(m.owui_file_id);
+      db.addAudit(user.email, "view", m.id);
+      send(res, 200, { id: m.id, title: m.title, text });
+    },
+
+    "POST /api/meetings/keep": async (req, res) => {
+      checkOrigin(req);
+      const user = requireManager(req);
+      const { id, keep } = await readJson(req, 1024);
+      const m = db.meeting(id || "");
+      if (!m) throw new HttpError(404, "That meeting doesn't exist or has been deleted.");
+      db.setKeep(m.id, !!keep);
+      db.addAudit(user.email, keep ? "keep" : "unkeep", m.id);
+      send(res, 200, { ok: true });
+    },
+
+    "GET /api/audit": async (req, res) => {
+      requireManager(req);
+      send(res, 200, { entries: db.audit(300).map((a) => ({ at: a.at, who: a.user_email, action: a.action, meeting: a.title || a.meeting_id || "", detail: a.detail || "" })) });
     },
 
     "GET /api/admin/stats": async (req, res) => {
@@ -270,7 +353,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
   };
 
   async function serveStatic(req, res, pathname) {
-    let rel = pathname === "/" ? "/index.html" : pathname === "/app" ? "/app.html" : pathname;
+    let rel = pathname === "/" ? (client ? "/client.html" : "/index.html") : pathname === "/app" ? "/app.html" : pathname;
     const file = normalize(join(PUBLIC, rel));
     if (!file.startsWith(PUBLIC)) throw new HttpError(404, "Not found.");
     let st;
@@ -283,7 +366,19 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     res.end(await readFile(file));
   }
 
-  return async function handler(req, res) {
+  /** WebSocket upgrades: only the client edition's speech socket. */
+  function upgrade(req, socket, head) {
+    const url = new URL(req.url, config.baseUrl);
+    if (!client || url.pathname !== "/ws/stt") { socket.destroy(); return; }
+    const ticket = client.useTicket(url.searchParams.get("t") || "");
+    if (!ticket) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); socket.destroy(); return; }
+    const conn = acceptWebSocket(req, socket, head);
+    if (!conn) return;
+    attachSpeechSocket(conn, { url: config.client.speechUrl, model: config.client.speechModel, language: config.client.speechLanguage, dictionary: client.dictionary, fetchImpl });
+    log(JSON.stringify({ t: new Date().toISOString(), m: "WS", p: "/ws/stt", s: 101, u: ticket.userId.slice(0, 8) }));
+  }
+
+  const handler = async function handler(req, res) {
     const started = Date.now();
     const url = new URL(req.url, config.baseUrl);
     baseHeaders(res);
@@ -304,4 +399,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       log(JSON.stringify({ t: new Date().toISOString(), m: req.method, p: url.pathname, s: res.statusCode, ms: Date.now() - started, u: uidForLog }));
     }
   };
+  handler.upgrade = upgrade;
+  handler.client = client;
+  return handler;
 }

@@ -1,5 +1,5 @@
 // Magic-link sign-in and signed session cookies. No passwords to store or leak.
-import { createHmac, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, createHash, randomBytes, timingSafeEqual, createCipheriv, createDecipheriv } from "node:crypto";
 
 const b64u = (buf) => Buffer.from(buf).toString("base64url");
 const SESSION_DAYS = 30;
@@ -48,4 +48,22 @@ export async function sendLoginEmail({ to, link, appName, mail, fetchImpl = fetc
     body: JSON.stringify({ from: mail.from, to: [to], subject: `Your ${appName} sign-in link`, html, text: `Sign in to ${appName}: ${link}\n\nThis link works once and expires in 15 minutes.` })
   });
   if (!res.ok) throw new Error(`email failed: ${res.status}`);
+}
+
+/** Encrypt a secret (an Open WebUI token) for storage, using a key derived from SESSION_SECRET. */
+export function seal(plain, secret) {
+  const key = createHash("sha256").update("saywell-seal:" + secret).digest();
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", key, iv);
+  const enc = Buffer.concat([c.update(String(plain), "utf8"), c.final()]);
+  return [iv, c.getAuthTag(), enc].map((b) => b.toString("base64url")).join(".");
+}
+export function unseal(sealed, secret) {
+  try {
+    const [iv, tag, enc] = String(sealed).split(".").map((s) => Buffer.from(s, "base64url"));
+    const key = createHash("sha256").update("saywell-seal:" + secret).digest();
+    const d = createDecipheriv("aes-256-gcm", key, iv);
+    d.setAuthTag(tag);
+    return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
+  } catch { return null; }
 }

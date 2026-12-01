@@ -29,7 +29,7 @@ Write in plain British English. No em dashes.
 Reply with JSON only, no prose:
 {"show": true|false, "type": "ask|add|answer|clarify|close", "text": "max 14 words, imperative, may include the exact words to say", "why": "max 16 words", "source": "the note used, short, or empty", "confidence": 0.0-1.0}`;
 
-export function advisorUser({ brief, mode, transcript, shown }) {
+export function advisorUser({ brief, mode, transcript, shown, knowledge }) {
   const b = cleanBrief(brief);
   return `Meeting goal: ${b.goal || "not given"}
 Audience: ${AUDIENCE[b.audience]}
@@ -38,7 +38,10 @@ Other side: ${b.theirSide}
 ${mode === "room" ? "This is an in-person meeting recorded from one microphone, so speakers are not labelled. Infer who is who from context.\n" : ""}
 Facts and notes OUR SIDE can use:
 ${b.notes || "none"}
-
+${Array.isArray(knowledge) && knowledge.length ? `
+Company documents that matched what was just said (use only if directly relevant; put the document name in "source"):
+${knowledge.slice(0, 4).map((k, i) => `[${i + 1}] ${clip(k.source, 120)}${k.page ? `, p.${k.page}` : ""}: ${clip(k.text, 900).replace(/\s+/g, " ")}`).join("\n")}
+` : ""}
 Transcript so far, oldest first. The last line was just spoken:
 ${clipMiddle(transcript, 30000)}
 

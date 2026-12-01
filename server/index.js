@@ -10,8 +10,16 @@ const handler = createApp({ config, db });
 // Housekeeping: drop used sign-in tokens and old session counters.
 setInterval(() => { db.pruneLoginTokens(); db.pruneSessions(); }, 60 * 60 * 1000).unref();
 
-createServer(handler).listen(config.port, () => {
-  console.log(`${config.appName} listening on ${config.baseUrl} (${config.dev ? "dev" : "production"}, payments: ${config.paddle.env})`);
+const server = createServer(handler);
+server.on("upgrade", handler.upgrade);
+if (handler.client) {
+  // Client edition: delete meetings past their retention date, hourly.
+  const sweep = () => handler.client.runRetention().then((n) => n && console.log(`Retention: deleted ${n} expired meeting(s)`)).catch((e) => console.log("Retention failed:", e.message));
+  setTimeout(sweep, 10000).unref();
+  setInterval(sweep, 60 * 60 * 1000).unref();
+}
+server.listen(config.port, () => {
+  console.log(`${config.appName} (${config.edition} edition) listening on ${config.baseUrl} (${config.dev ? "dev" : "production"}${config.edition === "public" ? `, payments: ${config.paddle.env}` : ""})`);
   const missing = [
     !config.assembly.key && "ASSEMBLYAI_API_KEY",
     

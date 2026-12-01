@@ -53,7 +53,33 @@ export function openDb(path) {
       PRIMARY KEY (month, card_type, origin)
     );
     CREATE TABLE IF NOT EXISTS webhook_events (id TEXT PRIMARY KEY, received_at INTEGER NOT NULL);
+
+    -- Client edition only: an index of meetings saved into Open WebUI, and who opened them.
+    -- The meeting content itself lives in Open WebUI, not here.
+    CREATE TABLE IF NOT EXISTS meetings (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      owui_file_id TEXT,
+      runner_id TEXT NOT NULL,
+      runner_email TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      keep INTEGER NOT NULL DEFAULT 0,
+      deleted_at INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS audit (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at INTEGER NOT NULL,
+      user_email TEXT NOT NULL,
+      action TEXT NOT NULL,
+      meeting_id TEXT,
+      detail TEXT
+    );
   `);
+  // Columns added after the first release (client edition sign-in through Open WebUI).
+  for (const col of ["owui_id TEXT", "owui_token TEXT", "is_manager INTEGER NOT NULL DEFAULT 0", "display_name TEXT"]) {
+    try { db.exec(`ALTER TABLE users ADD COLUMN ${col}`); } catch { /* already there */ }
+  }
 
   const month = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 7);
   const q = (sql) => db.prepare(sql);
@@ -123,6 +149,24 @@ export function openDb(path) {
         heavyUsers: q("SELECT seconds FROM usage WHERE month = ? AND kind = 'live' ORDER BY seconds DESC LIMIT 5").all(m).map((r) => Math.round(r.seconds / 60))
       };
     },
+
+    setOwuiLink(id, { owuiId, sealedToken, isManager, name }) {
+      q("UPDATE users SET owui_id = ?, owui_token = ?, is_manager = ?, display_name = ? WHERE id = ?").run(owuiId ?? null, sealedToken ?? null, isManager ? 1 : 0, name ?? null, id);
+    },
+
+    addMeeting({ title, fileId, runner, retentionDays }) {
+      const id = randomUUID(), now = Date.now();
+      q("INSERT INTO meetings (id, title, owui_file_id, runner_id, runner_email, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(id, title, fileId, runner.id, runner.email, now, now + retentionDays * 86400000);
+      return id;
+    },
+    meetings: () => q("SELECT * FROM meetings WHERE deleted_at IS NULL ORDER BY created_at DESC").all(),
+    meeting: (id) => q("SELECT * FROM meetings WHERE id = ? AND deleted_at IS NULL").get(id),
+    setKeep: (id, keep) => q("UPDATE meetings SET keep = ? WHERE id = ?").run(keep ? 1 : 0, id),
+    expiredMeetings: (now = Date.now()) => q("SELECT * FROM meetings WHERE deleted_at IS NULL AND keep = 0 AND expires_at < ?").all(now),
+    markDeleted: (id) => q("UPDATE meetings SET deleted_at = ? WHERE id = ?").run(Date.now(), id),
+    addAudit: (email, action, meetingId = null, detail = null) => q("INSERT INTO audit (at, user_email, action, meeting_id, detail) VALUES (?, ?, ?, ?, ?)").run(Date.now(), email, action, meetingId, detail),
+    audit: (limit = 200) => q("SELECT a.*, m.title FROM audit a LEFT JOIN meetings m ON m.id = a.meeting_id ORDER BY a.id DESC LIMIT ?").all(limit),
 
     seenWebhook(id) {
       if (q("SELECT id FROM webhook_events WHERE id = ?").get(id)) return true;

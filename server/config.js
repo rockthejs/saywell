@@ -55,6 +55,24 @@ export const config = {
     priceTeam: env.PADDLE_PRICE_TEAM || ""
   },
 
+  // "public" (the subscription web app) or "client" (installed next to a client's Open WebUI)
+  edition: env.EDITION === "client" ? "client" : "public",
+
+  // Client edition settings. See docs/CLIENT-EDITION.md.
+  client: {
+    owuiUrl: (env.OWUI_URL || "").replace(/\/$/, ""),
+    owuiServiceKey: env.OWUI_SERVICE_API_KEY || "",
+    meetingsKbId: env.OWUI_MEETINGS_KB_ID || "",
+    knowledgeIds: (env.OWUI_KNOWLEDGE_IDS || "").split(",").map((s) => s.trim()).filter(Boolean),
+    managementGroup: env.MANAGEMENT_GROUP || "Management",
+    managementEmails: (env.MANAGEMENT_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+    retentionDays: Number(env.RETENTION_DAYS || 365),
+    speechUrl: env.SPEECH_SERVER_URL || "http://127.0.0.1:8000/v1/audio/transcriptions",
+    speechModel: env.SPEECH_SERVER_MODEL || "parakeet-tdt-0.6b-v3",
+    speechLanguage: env.SPEECH_LANGUAGE || "",
+    dictionaryFile: env.SPEECH_DICTIONARY_FILE || ""
+  },
+
   // Fair-use limits, per calendar month.
   plans: {
     free: { liveSessions: 3, liveSessionMinutes: 45, dictateMinutes: 60 },
