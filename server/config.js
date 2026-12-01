@@ -45,6 +45,8 @@ export const config = {
 
   // AI for live cards and debriefs. See server/llm.js and README "Choosing the AI".
   ai: aiConfigFromEnv(env),
+  // Optional, for the admin cost estimate: "model=input/output" in USD per million tokens, comma separated.
+  aiPrices: Object.fromEntries(String(env.AI_PRICES || "").split(",").map((x) => x.trim().match(/^(.+?)=([\d.]+)\/([\d.]+)$/)).filter(Boolean).map((m) => [m[1].trim(), { input: +m[2], output: +m[3] }])),
 
   paddle: {
     env: env.PADDLE_ENV === "production" ? "production" : "sandbox",

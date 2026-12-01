@@ -71,6 +71,7 @@ function openaiRequest(ai, provider, model, system, user, maxTokens, stream) {
     body.provider = { zdr: true, data_collection: "deny", ...(p.order.length ? { order: p.order } : {}) };
   }
   if (provider === "ollama") body.options = { temperature: 0.2 };
+  if (stream) body.stream_options = { include_usage: true };
   return { url: `${p.baseUrl}/chat/completions`, init: { method: "POST", headers, body: JSON.stringify(body) } };
 }
 
@@ -92,25 +93,30 @@ function fail(res, provider) {
 }
 
 /** Ask for a complete reply. */
-export async function complete({ ai, job, system, user, maxTokens = 400, fetchImpl = fetch, signal }) {
+// onUsage({ model, input, output, cost }) receives token counts only (cost in USD when the provider reports it).
+const usageOf = (u = {}) => ({ input: u.input_tokens ?? u.prompt_tokens ?? 0, output: u.output_tokens ?? u.completion_tokens ?? 0, cost: typeof u.cost === "number" ? u.cost : null });
+
+export async function complete({ ai, job, system, user, maxTokens = 400, fetchImpl = fetch, signal, onUsage }) {
   const { provider, model } = ai[job];
   const req = provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, false) : openaiRequest(ai, provider, model, system, user, maxTokens, false);
   const res = await fetchImpl(req.url, { ...req.init, signal });
   if (!res.ok) throw fail(res, provider);
   const json = await res.json();
+  if (onUsage && json.usage) { try { onUsage({ model, ...usageOf(json.usage) }); } catch { /* accounting never breaks a reply */ } }
   if (provider === "anthropic") return (json.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
   const msg = json.choices && json.choices[0] && json.choices[0].message;
   return (msg && (typeof msg.content === "string" ? msg.content : "")) || "";
 }
 
 /** Stream a reply, calling onText(delta) as text arrives. */
-export async function stream({ ai, job, system, user, maxTokens = 900, onText, fetchImpl = fetch, signal }) {
+export async function stream({ ai, job, system, user, maxTokens = 900, onText, fetchImpl = fetch, signal, onUsage }) {
   const { provider, model } = ai[job];
   const req = provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, true) : openaiRequest(ai, provider, model, system, user, maxTokens, true);
   const res = await fetchImpl(req.url, { ...req.init, signal });
   if (!res.ok || !res.body) throw fail(res, provider);
   const decoder = new TextDecoder();
   let buf = "", inThink = false;
+  const used = { input: 0, output: 0, cost: null };
   const emit = (t) => {
     // Hide <think>…</think> reasoning that some local models print before the answer.
     let out = "";
@@ -134,7 +140,10 @@ export async function stream({ ai, job, system, user, maxTokens = 900, onText, f
           const data = JSON.parse(payload);
           if (provider === "anthropic") {
             if (data.type === "content_block_delta" && data.delta && data.delta.type === "text_delta") emit(data.delta.text);
+            if (data.type === "message_start" && data.message && data.message.usage) used.input = data.message.usage.input_tokens || 0;
+            if (data.type === "message_delta" && data.usage) used.output = data.usage.output_tokens || used.output;
           } else {
+            if (data.usage) Object.assign(used, usageOf(data.usage));
             const d = data.choices && data.choices[0] && data.choices[0].delta;
             if (d && typeof d.content === "string" && d.content) emit(d.content);
           }
@@ -142,6 +151,7 @@ export async function stream({ ai, job, system, user, maxTokens = 900, onText, f
       }
     }
   }
+  if (onUsage && (used.input || used.output)) { try { onUsage({ model, ...used }); } catch { /* accounting never breaks a reply */ } }
 }
 
 /** Pull the first JSON object out of a model reply, ignoring any <think> block or code fences. */

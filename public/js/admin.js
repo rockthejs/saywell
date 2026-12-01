@@ -7,8 +7,17 @@ const table = (rows, cols) => `<table class="ledger" style="width:100%;border-co
 api("/api/admin/stats").then((s) => {
   const fb = s.feedback.map((f) => ({ ...f, ratio: f.useful + f.noise ? Math.round(f.useful / (f.useful + f.noise) * 100) + "%" : "–" }));
   const usage = s.usage.map((u) => ({ ...u, hours: (u.seconds / 3600).toFixed(1) }));
+  const priced = (r) => r.cost > 0 ? r.cost : s.aiPrices[r.model] ? (r.input * s.aiPrices[r.model].input + r.output * s.aiPrices[r.model].output) / 1e6 : null;
+  const ai = (s.aiUsage || []).map((r) => ({ ...r, usd: priced(r) == null ? "?" : "$" + priced(r).toFixed(2), input: r.input.toLocaleString("en-GB"), output: r.output.toLocaleString("en-GB") }));
+  const known = (s.aiUsage || []).map(priced);
+  const total = known.reduce((a, b) => a + (b || 0), 0);
+  const liveHours = ((s.usage.find((u) => u.kind === "live") || {}).seconds || 0) / 3600;
+  const perHour = liveHours > 0.05 && !known.includes(null) ? `About $${(total / liveHours).toFixed(3)} of AI per meeting hour this month (${liveHours.toFixed(1)} hours).`
+    : known.includes(null) ? "Some models have no price yet. Set AI_PRICES (e.g. claude-haiku-5-5=1/5) to see cost per meeting hour, or use OpenRouter, which reports cost itself." : "Not enough meeting time yet to work out a cost per hour.";
   $("#out").innerHTML = `
     <div class="panel"><h3>AI</h3><p class="muted" style="margin:0">Live cards: ${esc(s.ai.live.provider)} / ${esc(s.ai.live.model)} · Debriefs: ${esc(s.ai.debrief.provider)} / ${esc(s.ai.debrief.model)}</p></div>
+    <div class="panel"><h3>AI cost in ${esc(s.month)}</h3>${ai.length ? table(ai, [["job", "Job"], ["model", "Model"], ["calls", "Calls"], ["input", "Tokens in"], ["output", "Tokens out"], ["usd", "Cost"]]) : '<p class="muted">No AI calls yet this month.</p>'}
+      <p class="note">${esc(perHour)} Speech costs are separate: on-device speech is free; AssemblyAI is billed by them.</p></div>
     <div class="panel"><h3>Users by plan</h3>${table(s.usersByPlan, [["plan", "Plan"], ["n", "Users"]])}</div>
     <div class="panel"><h3>Usage in ${esc(s.month)}</h3>${table(usage, [["kind", "Tool"], ["hours", "Hours"], ["sessions", "Sessions"], ["users", "Users"]])}
       <p class="note">Heaviest meeting users this month (minutes): ${s.heavyUsers.join(", ") || "none"}</p></div>

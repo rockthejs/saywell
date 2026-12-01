@@ -18,13 +18,15 @@ async function fakeFetch(url, init = {}) {
     if (body.stream) {
       const enc = new TextEncoder();
       const stream = new ReadableStream({ start(c) {
+        c.enqueue(enc.encode('event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":1200,"output_tokens":1}}}\n\n'));
         c.enqueue(enc.encode('event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"How it went\\n"}}\n\n'));
         c.enqueue(enc.encode('event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Good meeting."}}\n\n'));
+        c.enqueue(enc.encode('event: message_delta\ndata: {"type":"message_delta","usage":{"output_tokens":240}}\n\n'));
         c.close();
       } });
       return new Response(stream, { status: 200 });
     }
-    return new Response(JSON.stringify({ content: [{ type: "text", text: '{"show":true,"type":"answer","text":"Give the price: £18k fixed.","why":"Asked twice.","source":"Pilot price","confidence":0.9}' }] }), { status: 200 });
+    return new Response(JSON.stringify({ content: [{ type: "text", text: '{"show":true,"type":"answer","text":"Give the price: £18k fixed.","why":"Asked twice.","source":"Pilot price","confidence":0.9}' }], usage: { input_tokens: 900, output_tokens: 40 } }), { status: 200 });
   }
   if (u.includes("paddle.com/customers/")) return new Response(JSON.stringify({ data: { urls: { general: { overview: "https://customer-portal.paddle.com/x" } } } }), { status: 200 });
   return new Response("not mocked", { status: 500 });
@@ -199,4 +201,15 @@ test("installable app: manifest, icons and a code-only service worker", async ()
     if (path === "/sw.js") continue;
     assert.equal((await fetch(base + path)).status, 200, `shell file ${path} exists`);
   }
+});
+
+test("AI token counts are recorded per job for the cost page, with no content", async () => {
+  const rows = db.aiUsage();
+  const live = rows.find((r) => r.job === "live");
+  assert.ok(live && live.calls >= 1, "live card calls are counted");
+  assert.equal(live.input, live.calls * 900);
+  assert.equal(rows.find((r) => r.job === "debrief").output, rows.find((r) => r.job === "debrief").calls * 240);
+  assert.ok(rows.find((r) => r.job === "debrief"), "debriefs are counted");
+  assert.ok(rows.find((r) => r.job === "debrief-notes"), "long-meeting notes are counted");
+  assert.ok(!JSON.stringify(db.raw.prepare("SELECT * FROM ai_usage").all()).includes("NIGHTJAR"));
 });

@@ -37,6 +37,8 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     : remaining(db, user, kind, config.plans, sessionSeconds);
   const secure = config.baseUrl.startsWith("https://");
   const origin = () => new URL(config.baseUrl).origin;
+  // Token counts per job and model, for working out the real cost per meeting hour. No content.
+  const track = (job) => (u) => { try { db.addAiUsage(job, u); } catch { /* never block a reply */ } };
 
   const csp = [
     "default-src 'self'",
@@ -247,7 +249,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         try { knowledge = await client.knowledge(user, query); }
         catch (e) { log(JSON.stringify({ level: "warn", msg: "knowledge search failed", status: e.status })); }
       }
-      const text = await complete({ ai: config.ai, job: "live", system: ADVISOR_SYSTEM, user: advisorUser({ ...body, knowledge }), maxTokens: 300, fetchImpl });
+      const text = await complete({ ai: config.ai, job: "live", system: ADVISOR_SYSTEM, user: advisorUser({ ...body, knowledge }), maxTokens: 300, fetchImpl, onUsage: track("live") });
       const card = parseJsonReply(text);
       // Mark cards that drew on a company document so the card can say "From: <document>" rather than "From your notes".
       if (card && card.source && knowledge.length) {
@@ -280,12 +282,12 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
           for (let i = 0; i < parts.length; i += 3) {
             await Promise.all(parts.slice(i, i + 3).map(async (part, j) => {
               try {
-                sectionNotes[i + j] = await complete({ ai: config.ai, job: "live", system: SECTION_SYSTEM, user: sectionUser({ brief: body.brief, part, index: i + j, total: parts.length }), maxTokens: 400, fetchImpl });
+                sectionNotes[i + j] = await complete({ ai: config.ai, job: "live", system: SECTION_SYSTEM, user: sectionUser({ brief: body.brief, part, index: i + j, total: parts.length }), maxTokens: 400, fetchImpl, onUsage: track("debrief-notes") });
               } catch { sectionNotes[i + j] = "(notes for this part are missing)"; }
             }));
           }
         }
-        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser({ ...body, sectionNotes }), maxTokens: 900, fetchImpl, onText: write });
+        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser({ ...body, sectionNotes }), maxTokens: 900, fetchImpl, onText: write, onUsage: track("debrief") });
       } catch { ok = false; try { res.write("\n\n[The debrief stopped early. Try again.]"); } catch { /* gone */ } }
       if (client && body.save) {
         // Client edition: save transcript, cards and debrief for management, even if the debrief failed.
@@ -341,7 +343,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     "GET /api/admin/stats": async (req, res) => {
       const user = requireUser(req);
       if (!(config.adminEmails || []).includes(user.email)) throw new HttpError(403, "Admins only.");
-      send(res, 200, { ...db.stats(), feedback: db.feedbackSummary(), ai: { live: config.ai.live, debrief: config.ai.debrief } });
+      send(res, 200, { ...db.stats(), aiUsage: db.aiUsage(), aiPrices: config.aiPrices || {}, feedback: db.feedbackSummary(), ai: { live: config.ai.live, debrief: config.ai.debrief } });
     },
 
     "POST /api/billing/portal": async (req, res) => {

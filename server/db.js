@@ -52,6 +52,16 @@ export function openDb(path) {
       noise INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (month, card_type, origin)
     );
+    CREATE TABLE IF NOT EXISTS ai_usage (
+      month TEXT NOT NULL,
+      job TEXT NOT NULL,
+      model TEXT NOT NULL,
+      calls INTEGER NOT NULL DEFAULT 0,
+      input INTEGER NOT NULL DEFAULT 0,
+      output INTEGER NOT NULL DEFAULT 0,
+      cost REAL NOT NULL DEFAULT 0,
+      PRIMARY KEY (month, job, model)
+    );
     CREATE TABLE IF NOT EXISTS webhook_events (id TEXT PRIMARY KEY, received_at INTEGER NOT NULL);
 
     -- Client edition only: an index of meetings saved into Open WebUI, and who opened them.
@@ -140,6 +150,12 @@ export function openDb(path) {
          ON CONFLICT(month, card_type, origin) DO UPDATE SET useful = useful + excluded.useful, noise = noise + excluded.noise`)
         .run(month(), type, origin, up, down);
     },
+    addAiUsage(job, { model, input = 0, output = 0, cost = null }) {
+      q(`INSERT INTO ai_usage (month, job, model, calls, input, output, cost) VALUES (?, ?, ?, 1, ?, ?, ?)
+         ON CONFLICT(month, job, model) DO UPDATE SET calls = calls + 1, input = input + excluded.input, output = output + excluded.output, cost = cost + excluded.cost`)
+        .run(month(), job, String(model).slice(0, 120), Math.max(0, input | 0), Math.max(0, output | 0), typeof cost === "number" && cost > 0 ? cost : 0);
+    },
+    aiUsage: (m = month()) => q("SELECT job, model, calls, input, output, cost FROM ai_usage WHERE month = ? ORDER BY job, model").all(m),
     feedbackSummary: () => q("SELECT * FROM card_feedback ORDER BY month DESC, card_type").all(),
     stats(m = month()) {
       return {

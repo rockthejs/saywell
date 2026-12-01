@@ -64,3 +64,24 @@ test("errors carry the HTTP status", async () => {
   const ai = aiConfigFromEnv({ OPENROUTER_API_KEY: "or" });
   await assert.rejects(complete({ ai, job: "live", system: "s", user: "u", fetchImpl: async () => new Response("no", { status: 404 }) }), (e) => e.status === 404);
 });
+
+test("token usage is reported for OpenAI-style streams, including OpenRouter's own cost", async () => {
+  const { stream: streamReply } = await import("../server/llm.js");
+  const ai = { debrief: { provider: "openrouter", model: "anthropic/claude-sonnet-5.5" }, providers: { openrouter: { key: "k", baseUrl: "https://openrouter.ai/api/v1", order: [] } } };
+  let sent;
+  const fetchImpl = async (url, init) => {
+    sent = JSON.parse(init.body);
+    const enc = new TextEncoder();
+    return new Response(new ReadableStream({ start(c) {
+      c.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n'));
+      c.enqueue(enc.encode('data: {"choices":[],"usage":{"prompt_tokens":5000,"completion_tokens":300,"cost":0.0195}}\n\n'));
+      c.enqueue(enc.encode("data: [DONE]\n\n"));
+      c.close();
+    } }), { status: 200 });
+  };
+  let text = "", used;
+  await streamReply({ ai, job: "debrief", system: "s", user: "u", fetchImpl, onText: (t) => { text += t; }, onUsage: (u) => { used = u; } });
+  assert.equal(text, "Hi");
+  assert.deepEqual(sent.stream_options, { include_usage: true });
+  assert.deepEqual(used, { model: "anthropic/claude-sonnet-5.5", input: 5000, output: 300, cost: 0.0195 });
+});
