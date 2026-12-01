@@ -1,6 +1,13 @@
 // Prompts live on the server so the product's judgement isn't shipped to every browser.
 
 const clip = (s, n) => String(s || "").slice(0, n);
+// For long meetings keep the opening and the most recent part, which matter most, rather than cutting the end off.
+const clipMiddle = (s, n) => {
+  s = String(s || "");
+  if (s.length <= n) return s;
+  const head = Math.floor(n * 0.2), tail = n - head;
+  return s.slice(0, head) + "\n[... middle of the meeting trimmed for length ...]\n" + s.slice(-tail);
+};
 const AUDIENCE = { "non-technical": "Non-technical leadership", mixed: "Mixed: leadership and technical people", technical: "Technical team" };
 
 export function cleanBrief(b = {}) {
@@ -36,7 +43,7 @@ Cards already shown (do not repeat or rephrase):
 ${(Array.isArray(shown) ? shown : []).slice(-20).map((s) => "- " + clip(s, 200)).join("\n") || "none"}
 
 Transcript so far, oldest first. The last line was just spoken:
-${clip(transcript, 30000)}
+${clipMiddle(transcript, 30000)}
 
 Decide whether to show ONE card now.`;
 }
@@ -58,5 +65,5 @@ Notes they had: ${b.notes || "none"}
 Cards the advisor showed during the meeting: ${(Array.isArray(cards) ? cards : []).slice(-30).map((c) => clip(c, 200)).join(" | ") || "none"}
 
 Transcript:
-${clip(transcript, 120000)}`;
+${clipMiddle(transcript, 120000)}`;
 }
