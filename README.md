@@ -44,7 +44,7 @@ npm test                    # 24 tests: engines, auth, billing, privacy, limits
 
 In dev mode with no `RESEND_API_KEY`, the sign-in link is printed in the terminal and shown on the page.
 
-Live meetings need `ASSEMBLYAI_API_KEY`, and AI cards and debriefs need `ANTHROPIC_API_KEY`. Without the Anthropic key, rule-based nudges still work.
+Live meetings work with free on-device speech in Chrome or Edge. `ASSEMBLYAI_API_KEY` adds the high-accuracy option and the fallback for other browsers. AI cards and debriefs need an AI provider (an `OPENROUTER_API_KEY` is the quickest). Without one, rule-based nudges still work.
 
 Use Chrome or Edge on a computer for calls. Sharing a tab's audio isn't available on Safari, Firefox or phones, so the app switches those to "In the room" mode automatically.
 
