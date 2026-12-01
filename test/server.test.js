@@ -165,3 +165,38 @@ test("static files and path traversal", async () => {
   assert.equal(h.status, 200);
   assert.ok(h.headers.get("content-security-policy").includes("wss://streaming.eu.assemblyai.com"));
 });
+
+test("long meetings are debriefed from notes on each part", async () => {
+  const { splitTranscript } = await import("../server/prompts.js");
+  const line = (i) => `${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")} David (THEM): ${"we talked about the rollout plan and the budget ".repeat(4)}`;
+  const transcript = Array.from({ length: 700 }, (_, i) => line(i)).join("\n");
+  const parts = splitTranscript(transcript);
+  assert.ok(parts.length >= 3 && parts.every((p) => p.length <= 40000));
+  assert.equal(parts.join("\n"), transcript, "parts cut on line boundaries and lose nothing");
+  assert.equal(splitTranscript(transcript, 1000, 5).length, 5, "very long meetings keep the start and most recent parts");
+
+  const before = calls.length;
+  const deb = await api("POST", "/api/debrief", { brief: { goal: "agree rollout" }, transcript, cards: [] });
+  assert.equal(deb.status, 200);
+  assert.match(deb.json, /Good meeting\./);
+  const mine = calls.slice(before).filter((c) => c.url.includes("anthropic"));
+  assert.equal(mine.length, parts.length + 1, "one notes call per part, then the debrief");
+  const final = JSON.parse(mine.at(-1).body);
+  assert.match(final.messages[0].content, /working notes on each part/);
+});
+
+test("installable app: manifest, icons and a code-only service worker", async () => {
+  const m = await fetch(base + "/manifest.webmanifest");
+  assert.equal(m.headers.get("content-type"), "application/manifest+json");
+  const manifest = await m.json();
+  assert.equal(manifest.start_url, "/app");
+  for (const icon of manifest.icons) assert.equal((await fetch(base + icon.src)).status, 200, icon.src);
+  const sw = await fetch(base + "/sw.js");
+  assert.equal(sw.headers.get("cache-control"), "no-cache", "worker updates are picked up straight away");
+  const code = await sw.text();
+  assert.match(code, /startsWith\("\/api\/"\)/, "API calls are never cached");
+  for (const path of code.match(/"\/[^"]+"/g).map((s) => s.slice(1, -1)).filter((p) => p.includes("."))) {
+    if (path === "/sw.js") continue;
+    assert.equal((await fetch(base + path)).status, 200, `shell file ${path} exists`);
+  }
+});

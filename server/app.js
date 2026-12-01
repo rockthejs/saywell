@@ -8,7 +8,7 @@ import { complete, stream, notReady, parseJsonReply } from "./llm.js";
 import { createClientEdition } from "./client.js";
 import { acceptWebSocket } from "./ws.js";
 import { attachSpeechSocket } from "./stt-server.js";
-import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser } from "./prompts.js";
+import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser } from "./prompts.js";
 
 const PUBLIC = resolve("public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -254,7 +254,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     "POST /api/debrief": async (req, res) => {
       checkOrigin(req);
       const user = requireUser(req);
-      const body = await readJson(req, 400 * 1024);
+      const body = await readJson(req, 900 * 1024);
       if (!allow(`debrief:${user.id}`, 6, 60 * 60000)) throw new HttpError(429, "Too many debriefs this hour. Try again later.");
       if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
       res.statusCode = 200;
@@ -265,7 +265,21 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const write = (t) => { full += t; try { res.write(t); } catch { /* the browser left; keep going so the meeting still saves */ } };
       let ok = true;
       try {
-        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser(body), maxTokens: 900, fetchImpl, onText: write });
+        let sectionNotes;
+        const transcript = String(body.transcript || "");
+        if (transcript.length > LONG_MEETING_CHARS) {
+          // Map step: short notes on each part, a few at a time, using the cheaper live model.
+          const parts = splitTranscript(transcript);
+          sectionNotes = new Array(parts.length).fill("");
+          for (let i = 0; i < parts.length; i += 3) {
+            await Promise.all(parts.slice(i, i + 3).map(async (part, j) => {
+              try {
+                sectionNotes[i + j] = await complete({ ai: config.ai, job: "live", system: SECTION_SYSTEM, user: sectionUser({ brief: body.brief, part, index: i + j, total: parts.length }), maxTokens: 400, fetchImpl });
+              } catch { sectionNotes[i + j] = "(notes for this part are missing)"; }
+            }));
+          }
+        }
+        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser({ ...body, sectionNotes }), maxTokens: 900, fetchImpl, onText: write });
       } catch { ok = false; try { res.write("\n\n[The debrief stopped early. Try again.]"); } catch { /* gone */ } }
       if (client && body.save) {
         // Client edition: save transcript, cards and debrief for management, even if the debrief failed.
@@ -362,7 +376,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     const ext = extname(file);
     res.statusCode = 200;
     res.setHeader("Content-Type", TYPES[ext] || "application/octet-stream");
-    res.setHeader("Cache-Control", ext === ".html" ? "no-cache" : "public, max-age=300");
+    res.setHeader("Cache-Control", ext === ".html" || rel === "/sw.js" || ext === ".webmanifest" ? "no-cache" : "public, max-age=300");
     res.end(await readFile(file));
   }
 

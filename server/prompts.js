@@ -59,8 +59,51 @@ Questions still open
 Follow-ups to send
 British English. No em dashes. Under 280 words. Only use facts from the transcript and notes.`;
 
-export function debriefUser({ brief, transcript, cards }) {
+// Long meetings: the debrief model reads notes on each part rather than a trimmed transcript.
+export const LONG_MEETING_CHARS = 90000;
+export function splitTranscript(transcript, size = 40000, max = 10) {
+  const lines = String(transcript || "").split("\n");
+  const parts = [];
+  let cur = "";
+  for (const line of lines) {
+    if (cur && cur.length + line.length + 1 > size) { parts.push(cur); cur = ""; }
+    cur += (cur ? "\n" : "") + line.slice(0, size);
+  }
+  if (cur) parts.push(cur);
+  if (parts.length <= max) return parts;
+  // Very long: keep the first part and the most recent ones.
+  return [parts[0], ...parts.slice(-(max - 1))];
+}
+
+export const SECTION_SYSTEM = `You take working notes on one part of a longer meeting, for someone who will write the debrief later.
+Hyphen bullets only, under 150 words. Keep timestamps. Note: decisions, numbers and commitments said; questions asked and whether they were answered; moments where OUR SIDE struggled, with the exact words used; follow-ups promised.
+Only facts from this part. British English. No em dashes.`;
+
+export function sectionUser({ brief, part, index, total }) {
   const b = cleanBrief(brief);
+  return `Meeting goal: ${b.goal || "not given"}
+OUR SIDE: ${b.ourSide}
+Other side: ${b.theirSide}
+
+Part ${index + 1} of ${total} of the transcript:
+${part}`;
+}
+
+export function debriefUser({ brief, transcript, cards, sectionNotes }) {
+  const b = cleanBrief(brief);
+  if (Array.isArray(sectionNotes) && sectionNotes.length) {
+    return `Goal: ${b.goal || "not given"}
+Audience: ${AUDIENCE[b.audience]}
+OUR SIDE: ${b.ourSide}
+Notes they had: ${b.notes || "none"}
+Cards the advisor showed during the meeting: ${(Array.isArray(cards) ? cards : []).slice(-30).map((c) => clip(c, 200)).join(" | ") || "none"}
+
+This was a long meeting, so here are working notes on each part in order, then the last stretch word for word.
+${sectionNotes.map((n, i) => `Part ${i + 1}:\n${clip(n, 2000)}`).join("\n\n")}
+
+Last stretch of the transcript:
+${String(transcript || "").slice(-12000)}`;
+  }
   return `Goal: ${b.goal || "not given"}
 Audience: ${AUDIENCE[b.audience]}
 OUR SIDE: ${b.ourSide}

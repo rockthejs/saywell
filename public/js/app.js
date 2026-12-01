@@ -127,3 +127,6 @@ async function boot() {
 }
 
 boot().catch((e) => { if (e.status !== 401) toast(e.message); });
+
+// Installable app. The worker caches code only, never meeting content.
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
