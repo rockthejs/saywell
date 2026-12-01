@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: saywell
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /healthz
+    disk:
+      name: saywell-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DB_PATH
+        value: /app/data/saywell.db
+      - key: BASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: ASSEMBLYAI_API_KEY
+        sync: false
+      - key: ASSEMBLYAI_ZONE
+        value: eu
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_PROVIDER_ORDER
+        value: google-vertex/europe,amazon-bedrock/eu-west-1
+      - key: PADDLE_ENV
+        value: sandbox
+      - key: PADDLE_API_KEY
+        sync: false
+      - key: PADDLE_CLIENT_TOKEN
+        sync: false
+      - key: PADDLE_WEBHOOK_SECRET
+        sync: false
+      - key: PADDLE_PRICE_PRO
+        sync: false
+      - key: PADDLE_PRICE_TEAM
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false

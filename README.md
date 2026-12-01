@@ -8,6 +8,8 @@ A live adviser for meetings and pitches, plus dictation that writes clean text. 
 
 There are no npm dependencies. It needs Node 22.13 or newer and nothing else.
 
+**Going live?** Follow `docs/SETUP.md`, then `docs/TEST-PLAN.md`. Legal drafts are in `docs/legal/`, and the name check is in `docs/name-and-domain.md`.
+
 ---
 
 ## What is stored, and what isn't
@@ -21,14 +23,14 @@ There are no npm dependencies. It needs Node 22.13 or newer and nothing else.
 
 How that holds up in practice:
 
-- **Audio** goes from the browser straight to AssemblyAI using a 60-second token minted by the server (`/api/stt-token`). It never passes through Saywell's servers.
+- **Audio**, by default, never leaves the laptop: Chrome and Edge transcribe on-device. With high-accuracy speech (or as a fallback), audio goes from the browser straight to AssemblyAI using a 60-second token minted by the server (`/api/stt-token`). It never passes through Saywell's servers.
 - **Transcripts, briefs, cards and debriefs** live in the page's memory. Closing the tab or starting a new meeting drops them. A brief is saved only if the user ticks "Remember this brief on this device", and then only in their own browser.
-- **AI calls** (`/api/advise`, `/api/debrief`) pass the transcript through memory to Anthropic and back. Nothing is written to disk.
+- **AI calls** (`/api/advise`, `/api/debrief`) pass the transcript through memory to the AI provider and back. Nothing is written to disk. With OpenRouter, every request forces zero data retention (`provider.zdr = true`).
 - **Logs** record method, path (never the query string), status, timing and the first 8 characters of the user ID. Never request bodies. `test/server.test.js` checks that a secret phrase in a brief never reaches the logs or the database.
 
 For the "never kept" promise to hold end to end, you also need:
 1. **AssemblyAI**: opt your account out of model training. Their streaming product then has zero retention of audio and transcripts.
-2. **Anthropic**: ask for zero data retention on your API organisation.
+2. **AI**: with OpenRouter, turn on zero data retention in Settings → Privacy (the app also enforces it per request). If you use Anthropic directly instead, ask Anthropic for zero data retention on your organisation.
 
 ---
 
@@ -55,9 +57,7 @@ Use Chrome or Edge on a computer for calls. Sharing a tab's audio isn't availabl
 - Opt out of model training in the dashboard (this is what gives zero retention).
 - `ASSEMBLYAI_MODEL=universal-streaming-english` is the default. For other languages use `universal-streaming-multilingual`.
 
-**2. Anthropic (cards and debriefs)**
-- Create an API key and request zero data retention for the organisation.
-- Live cards use Haiku for speed and the debrief uses Sonnet. Both can be changed in `.env`.
+**2. AI (cards and debriefs)**: see "Choosing the AI" below. The quickest start is an OpenRouter key.
 
 **3. Resend (sign-in emails)**
 - Verify your sending domain, create an API key, and set `MAIL_FROM` to an address on that domain.
@@ -91,6 +91,26 @@ Health check: `GET /healthz`.
 
 ---
 
+## Choosing the AI
+
+Live cards and debriefs each pick a provider and model (`LIVE_PROVIDER`/`LIVE_MODEL`, `DEBRIEF_PROVIDER`/`DEBRIEF_MODEL`).
+
+| Provider | Use it for | Notes |
+| --- | --- | --- |
+| `openrouter` (default when `OPENROUTER_API_KEY` is set) | The public app | Zero data retention forced on every request. Defaults: `anthropic/claude-haiku-5.5` for cards (about $0.03 per meeting hour) and `anthropic/claude-sonnet-5.5` for debriefs. `OPENROUTER_PROVIDER_ORDER=google-vertex/europe,...` prefers EU hosting. |
+| `anthropic` | Direct Anthropic API | Needs a zero-retention agreement with Anthropic for the no-storage promise. |
+| `ollama` | Client installs | Defaults: `gemma4:26b` for cards, `gemma4:31b` for debriefs, at `OLLAMA_BASE_URL`. `<think>` blocks are stripped. |
+| `openai` | Any other OpenAI-compatible server | Set `OPENAI_COMPAT_BASE_URL` and `OPENAI_COMPAT_API_KEY`. |
+
+To compare models, change `LIVE_MODEL`, run the same kind of meetings, and compare the Useful/Noise ratio on `/admin.html` (admins are listed in `ADMIN_EMAILS`).
+
+## Speech
+
+- **On this laptop (default):** Chrome and Edge 139+ run speech recognition on-device (`processLocally`). It's free, and audio never leaves the computer. The first use may download a language pack. On-device text often arrives without punctuation, so Saywell adds a capital and a `?` or `.` so the adviser can spot questions.
+- **High accuracy (Pro and Team):** AssemblyAI streaming, EU region, $0.15 per hour per stream. Speaker labels are off by default (they'd add $0.12 per hour).
+- **Automatic fallback:** if the browser can't run on-device speech, or can't run two recognisers at once (mic plus meeting tab), that stream moves to AssemblyAI mid-meeting without stopping.
+- `/speech-check.html` tests a browser in under a minute, with no sign-in.
+
 ## How the adviser decides when to speak
 
 `public/js/engine.js` is a pure module with tests in `test/engine.test.js`.
@@ -113,7 +133,8 @@ server/
   app.js        all routes, security headers, rate limits, no-content logging
   auth.js       magic links, signed session cookies
   billing.js    Paddle webhook verification, plans, limits, portal
-  providers.js  AssemblyAI token minting, Anthropic calls
+  providers.js  AssemblyAI token minting
+  llm.js        AI providers: OpenRouter (zero retention), Anthropic, Ollama, OpenAI-compatible
   prompts.js    adviser and debrief prompts
   db.js         SQLite: accounts and usage only
   config.js     environment variables
@@ -123,9 +144,13 @@ public/
   js/engine.js  adviser rules (shared with tests)
   js/cleanup.js dictation cleanup (shared with tests)
   js/capture.js mic and tab capture, AssemblyAI streaming
+  js/local-speech.js  on-device browser speech (Chrome/Edge)
+  speech-check.html   browser speech test page
+  admin.html    usage and card-feedback counts for admins
   js/pcm-worklet.js  16 kHz PCM conversion
   js/live.js, dictate.js, app.js, signin.js, api.js
-test/           node --test suites
+test/           node --test suites; test/e2e/browser_e2e.py is an optional headless-Chrome run
+docs/           setup, test plan, legal drafts, name research
 ```
 
 ---
@@ -133,7 +158,7 @@ test/           node --test suites
 ## What's been tested, and what to test first
 
 Tested:
-- 24 automated tests: both engines, auth, Paddle signature checks and plan changes, usage limits, origin checks, and that nothing reaches the logs or the database.
+- 31 automated tests: both engines, auth, Paddle signature checks and plan changes, usage limits, origin checks, and that nothing reaches the logs or the database.
 - A full browser run in headless Chrome with a fake mic, a fake meeting tab and a fake speech service: sign-in, brief, live meeting, cards, feedback, debrief, account page and dictation.
 
 Not yet tested against the real services. Check these first with your own keys:

@@ -148,6 +148,16 @@ test("Paddle webhook upgrades the user; bad signatures are refused", async () =>
   assert.equal(del.status, 409, "must cancel before deleting");
 });
 
+test("admin stats are admins-only and contain counts, not content", async () => {
+  const denied = await api("GET", "/api/admin/stats");
+  assert.equal(denied.status, 403);
+  config.adminEmails = ["john@example.com"];
+  const ok = await api("GET", "/api/admin/stats");
+  assert.equal(ok.status, 200);
+  assert.ok(Array.isArray(ok.json.usage) && Array.isArray(ok.json.feedback));
+  assert.ok(!JSON.stringify(ok.json).includes("NIGHTJAR"));
+});
+
 test("static files and path traversal", async () => {
   const r = await fetch(base + "/../server/config.js");
   assert.notEqual(r.status, 200);

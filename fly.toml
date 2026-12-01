@@ -1,0 +1,29 @@
+# fly launch --copy-config --no-deploy, then: fly volumes create saywell_data --size 1 --region lhr
+app = "saywell"
+primary_region = "lhr"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  DB_PATH = "/app/data/saywell.db"
+  ASSEMBLYAI_ZONE = "eu"
+  PORT = "8787"
+
+[[mounts]]
+  source = "saywell_data"
+  destination = "/app/data"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  auto_stop_machines = "off"
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"

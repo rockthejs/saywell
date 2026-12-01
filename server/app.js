@@ -110,6 +110,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       speech: { cloud: !!config.assembly.key },
       paddle: { env: config.paddle.env, clientToken: config.paddle.clientToken, pricePro: config.paddle.pricePro, priceTeam: config.paddle.priceTeam },
       appName: config.appName,
+      isAdmin: (config.adminEmails || []).includes(user.email),
       userId: user.id
     };
   }
@@ -232,6 +233,12 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const { type, origin: o, value } = await readJson(req, 512);
       if (["ask", "add", "answer", "clarify", "pace", "close"].includes(type) && ["rule", "ai"].includes(o) && ["up", "down"].includes(value)) db.addFeedback(type, o, value);
       send(res, 200, { ok: true });
+    },
+
+    "GET /api/admin/stats": async (req, res) => {
+      const user = requireUser(req);
+      if (!(config.adminEmails || []).includes(user.email)) throw new HttpError(403, "Admins only.");
+      send(res, 200, { ...db.stats(), feedback: db.feedbackSummary(), ai: { live: config.ai.live, debrief: config.ai.debrief } });
     },
 
     "POST /api/billing/portal": async (req, res) => {

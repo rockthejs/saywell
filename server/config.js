@@ -27,6 +27,8 @@ export const config = {
   baseUrl: (env.BASE_URL || `http://localhost:${port}`).replace(/\/$/, ""),
   sessionSecret: env.SESSION_SECRET || randomBytes(32).toString("hex"),
   dbPath: env.DB_PATH || "./data/saywell.db",
+  // Comma-separated emails that can open /admin.html (anonymous usage and card feedback only)
+  adminEmails: (env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
 
   mail: {
     resendKey: env.RESEND_API_KEY || "",

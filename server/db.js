@@ -115,6 +115,14 @@ export function openDb(path) {
         .run(month(), type, origin, up, down);
     },
     feedbackSummary: () => q("SELECT * FROM card_feedback ORDER BY month DESC, card_type").all(),
+    stats(m = month()) {
+      return {
+        month: m,
+        usersByPlan: q(`SELECT CASE WHEN subscription_status IN ('active','trialing','past_due') THEN plan ELSE 'free' END AS plan, COUNT(*) AS n FROM users GROUP BY 1`).all(),
+        usage: q("SELECT kind, SUM(seconds) AS seconds, SUM(sessions) AS sessions, COUNT(DISTINCT user_id) AS users FROM usage WHERE month = ? GROUP BY kind").all(m),
+        heavyUsers: q("SELECT seconds FROM usage WHERE month = ? AND kind = 'live' ORDER BY seconds DESC LIMIT 5").all(m).map((r) => Math.round(r.seconds / 60))
+      };
+    },
 
     seenWebhook(id) {
       if (q("SELECT id FROM webhook_events WHERE id = ?").get(id)) return true;
