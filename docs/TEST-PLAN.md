@@ -39,10 +39,16 @@ Use it in real calls with people who know it's running. After each one:
 ## D. Cost check
 
 After the real meetings:
-- Compare OpenRouter's usage page (dollars) and AssemblyAI's (if used) against total meeting hours on `/admin.html`.
+- `/admin.html` now shows AI calls, tokens and cost by job, and the AI cost per meeting hour. Cross-check it once against OpenRouter's usage page, then trust it. AssemblyAI (if used) is separate: check their dashboard.
 - **Target:** under 5p per meeting hour on on-device speech, under 35p on cloud speech.
 
-## E. Payments
+## E. Long meetings and the installable app
+
+- Run one meeting over two hours (or paste a long transcript into a test). The debrief should mention things from the middle, not just the start and end. On `/admin.html` you'll see "debrief-notes" calls.
+- On the live https domain, Chrome shows an install icon in the address bar. Install it, open from the dock, and check Live and Dictate work. On a phone, "Add to Home Screen" should show the Saywell icon.
+- Saved briefs: save one, share it as a file, open the file in another browser.
+
+## F. Payments
 
 Sandbox checkout, webhook upgrade, billing portal, then cancel and check the badge returns to Free at the end of the period.
 
