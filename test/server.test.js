@@ -62,7 +62,9 @@ const api = async (method, path, body, extra = {}) => {
 test("session cookies are tamper-proof", () => {
   const v = signSession("u1", "s");
   assert.equal(verifySession(v, "s"), "u1");
-  assert.equal(verifySession(v.replace(/.$/, (c) => (c === "A" ? "B" : "A")), "s"), null);
+  for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") {
+    if (c !== v.at(-1)) assert.equal(verifySession(v.slice(0, -1) + c, "s"), null, "any change to the signature is refused");
+  }
   assert.equal(verifySession(v, "other"), null);
 });
 

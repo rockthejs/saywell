@@ -13,9 +13,9 @@ export function signSession(userId, secret, days = SESSION_DAYS) {
 export function verifySession(value, secret) {
   if (!value || typeof value !== "string" || !value.includes(".")) return null;
   const [payload, sig] = value.split(".");
-  const expected = createHmac("sha256", secret).update(payload).digest();
-  let given;
-  try { given = Buffer.from(sig, "base64url"); } catch { return null; }
+  // Compare the exact text of the signature, so a cookie only counts in its one canonical form.
+  const expected = Buffer.from(createHmac("sha256", secret).update(payload).digest("base64url"));
+  const given = Buffer.from(String(sig || ""));
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString());
