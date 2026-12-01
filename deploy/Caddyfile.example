@@ -1,0 +1,11 @@
+# HTTPS for Saywell on the client's machine. Browsers only allow the microphone and tab sharing on https.
+# Point a real hostname (e.g. saywell.rendersafe.co.uk) at the Mac Studio's NetBird IP, then use a DNS challenge
+# so Caddy can get a certificate even though the machine isn't reachable from the internet.
+# Needs a Caddy build with your DNS provider's module (e.g. caddy-dns/cloudflare) and an API token.
+
+saywell.example.co.uk {
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+	}
+	reverse_proxy 127.0.0.1:8787
+}

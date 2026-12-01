@@ -26,7 +26,8 @@ let localState = "unavailable";
 async function refreshSpeechStatus() {
   localState = await localAvailability(speechLang());
   const local = $('input[name="engine"][value="local"]'), cloud = $('input[name="engine"][value="cloud"]');
-  const paid = account && account.plan !== "free";
+  const isClient = account && account.edition === "client";
+  const paid = isClient || (account && account.plan !== "free");
   const cloudOk = account && account.speech && account.speech.cloud;
   const msg = {
     available: "Free on-device speech is ready in this browser.",
@@ -37,7 +38,9 @@ async function refreshSpeechStatus() {
   $("#speechStatus").textContent = msg;
   local.disabled = localState === "unavailable";
   cloud.disabled = !cloudOk || (!paid && localState !== "unavailable");
-  $("#cloudNote").textContent = !cloudOk ? "Not set up on this server." : paid ? "Best accuracy and custom words. Audio is processed by our speech provider and not kept." : "Pro and Team plans.";
+  $("#cloudNote").textContent = isClient ? "Runs on your organisation's own speech server. Best accuracy, nothing leaves your network."
+    : !cloudOk ? "Not set up on this server." : paid ? "Best accuracy and custom words. Audio is processed by our speech provider and not kept." : "Pro and Team plans.";
+  if (isClient && !refreshSpeechStatus.done) { cloud.checked = true; refreshSpeechStatus.done = true; }
   if (local.disabled && !cloud.disabled) cloud.checked = true;
   if (cloud.disabled && !local.disabled) local.checked = true;
 }
@@ -68,6 +71,12 @@ export function initLive(me) {
     call.closest("label").querySelector("span").textContent = "Needs Chrome or Edge on a computer.";
     $("#callTip").hidden = true;
   }
+  if (me.edition === "client") {
+    $("#titleField").hidden = false;
+    $('input[name="engine"][value="cloud"]').closest("label").querySelector("b").textContent = "Office speech server";
+    $(".privacy").innerHTML = "<b>This meeting will be saved for management.</b> Speech and AI run on your organisation's own server, so nothing leaves your network. The transcript, cards and debrief are saved to Open WebUI's Meetings knowledge base, visible to management only, and deleted after 12 months unless kept.";
+    $('label.check input#consent').closest("label").lastChild.textContent = " I've told everyone in the meeting that an AI assistant is listening and that the meeting is being recorded.";
+  }
   $("#speechLang").addEventListener("change", refreshSpeechStatus);
   refreshSpeechStatus();
   $("#startBtn").addEventListener("click", start);
@@ -79,7 +88,9 @@ export function initLive(me) {
   $("#dlAll").addEventListener("click", () => {
     if (!M) return;
     const stamp = new Date(M.startedAt).toISOString().slice(0, 16).replace("T", " ");
-    download(`Saywell meeting ${stamp.replace(/[: ]/g, "-")}.txt`, `Saywell meeting debrief, ${stamp}\n\n${$("#debrief").textContent}\n\n---\nTranscript\n\n${M.engine.plainTranscript()}\n`);
+    download(`Saywell meeting ${stamp.replace(/[: ]/g, "-")}.txt`, M.limited
+      ? `Saywell meeting debrief, ${stamp}\n\n${$("#debrief").textContent}\n`
+      : `Saywell meeting debrief, ${stamp}\n\n${$("#debrief").textContent}\n\n---\nTranscript\n\n${M.engine.plainTranscript()}\n`);
   });
   $("#redoDebrief").addEventListener("click", writeDebrief);
   window.addEventListener("beforeunload", (e) => { if (M && (M.state === "live" || M.state === "done")) { e.preventDefault(); e.returnValue = ""; } });
@@ -89,6 +100,7 @@ export function initLive(me) {
 export function usageLine(me = account) {
   account = me;
   const u = me.usage.live;
+  if (u.kind === "unlimited") { $("#liveUsage").textContent = ""; return; }
   $("#liveUsage").textContent = u.kind === "sessions"
     ? `Free plan: ${Math.max(0, u.limit - u.used)} of ${u.limit} meetings left this month, up to ${u.sessionMinutes} minutes each.`
     : `${Math.max(0, u.limit - u.used)} of ${u.limit} meeting minutes left this month.`;
@@ -144,7 +156,7 @@ async function begin({ m, tab, mic, session, engineName }) {
   $("#transcript").innerHTML = `<li class="empty">Listening. The transcript appears here as people speak.</li>`;
   $("#log").innerHTML = ""; renderHud(); renderStats();
   $("#lvlThemWrap").hidden = m !== "call";
-  $("#engineBadge").textContent = engineName === "local" ? "On-device speech" : "Cloud speech";
+  $("#engineBadge").textContent = engineName === "local" ? "On-device speech" : account.edition === "client" ? "Office speech server" : "Cloud speech";
   show("live");
 
   const us = firstName(b.ourSide);
@@ -326,6 +338,11 @@ async function end(reason) {
   const logDone = $("#logDone"); logDone.innerHTML = "";
   M.engine.cards.forEach((c) => { const li = document.createElement("li"); li.innerHTML = `<div class="meta"><span><span class="dot d-${c.type}"></span>${KINDS[c.type]}</span><span>${mmss(c.t)}</span></div><div>${esc(c.text)}</div>`; logDone.appendChild(li); });
   show("done");
+  // Client edition: people outside management keep their own debrief only.
+  const limited = account.edition === "client" && !account.isManager;
+  $("#copyTranscript").hidden = limited;
+  $("#dlAll").textContent = limited ? "Download debrief" : "Download debrief and transcript";
+  M.limited = limited;
   writeDebrief();
   api("/api/me").then((me) => usageLine(me)).catch(() => {});
 }
@@ -338,13 +355,16 @@ async function writeDebrief() {
   try {
     const res = await fetch("/api/debrief", {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
-      body: JSON.stringify({ brief: M.brief, transcript: M.engine.plainTranscript(), cards: M.engine.cards.map((c) => `${mmss(c.t)} ${c.text}`) })
+      body: JSON.stringify({ brief: M.brief, transcript: M.engine.plainTranscript(), cards: M.engine.cards.map((c) => `${mmss(c.t)} ${c.text}`),
+        // Client edition: the server saves the meeting for management once the debrief is written (only the first time).
+        save: account.edition === "client" && !M.saved, title: $("#meetingTitle").value.trim() })
     });
     if (!res.ok || !res.body) { let m = "Couldn't write the debrief. Try again."; try { m = (await res.json()).error || m; } catch { /* keep default */ } box.textContent = m; return; }
     const reader = res.body.getReader(), dec = new TextDecoder();
     let text = "";
     for (;;) { const { done, value } = await reader.read(); if (done) break; text += dec.decode(value, { stream: true }); box.textContent = text; }
     M.debrief = text;
+    if (/\[Saved for management\]/.test(text)) M.saved = true;
   } catch { box.textContent = "Couldn't write the debrief. Check your connection and try again."; }
   finally { $("#redoDebrief").disabled = false; }
 }

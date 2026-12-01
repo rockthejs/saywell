@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saywell: sign in</title>
+<link rel="stylesheet" href="/css/app.css">
+<script type="module" src="/js/client-signin.js"></script>
+</head>
+<body>
+<div class="wrap" style="max-width:520px;padding-top:12vh">
+  <a class="logo" href="/"><i></i>Saywell</a>
+  <h1 style="font-size:40px;margin:18px 0 8px">Sign in</h1>
+  <p class="muted" style="margin:0 0 20px">Use the email and password you use for Open WebUI.</p>
+  <form class="panel stack" id="f" novalidate>
+    <div class="field"><label for="email">Email</label><input type="email" id="email" autocomplete="username" required></div>
+    <div class="field"><label for="password">Password</label><input type="password" id="password" autocomplete="current-password" required style="width:100%;font:15px var(--font-body);padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--paper);color:var(--ink)"></div>
+    <div><button class="btn" type="submit" id="go">Sign in</button></div>
+    <div class="msg" id="msg" role="alert"></div>
+  </form>
+  <p class="note">Meetings run here stay on your organisation's own server. Saved meetings are visible to management only.</p>
+</div>
+</body>
+</html>

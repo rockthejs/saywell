@@ -17,6 +17,7 @@
     <nav class="tabs" aria-label="Tools">
       <a href="#live" data-tab="live">Live</a>
       <a href="#dictate" data-tab="dictate">Dictate</a>
+      <a href="#meetings" data-tab="meetings" hidden>Meetings</a>
       <a href="#account" data-tab="account">Account</a>
     </nav>
     <span class="badge" id="planBadge">Free</span>
@@ -32,6 +33,9 @@
       </div>
       <div class="setup-grid">
         <form class="panel stack" id="briefForm" novalidate>
+          <div class="field" id="titleField" hidden><label for="meetingTitle">Meeting name</label>
+            <input type="text" id="meetingTitle" placeholder="Acme pilot pitch">
+            <span class="note" style="margin:0">Saved for management with the transcript and debrief. Deleted after 12 months unless management keeps it.</span></div>
           <div class="field"><label for="goal">What do you want from this meeting?</label>
             <textarea id="goal" rows="2" placeholder="Agreement to take a six-week pilot to the board, with a price and start date."></textarea></div>
           <div class="field"><label for="audience">Who are you talking to?</label>
@@ -173,6 +177,19 @@
         <div class="field"><label for="dDict">Your dictionary</label><textarea id="dDict" class="mono" rows="7" spellcheck="false"></textarea><span class="note">One per line: what it hears = what to write</span></div>
         <div class="field"><label for="dSnips">Snippets</label><textarea id="dSnips" class="mono" rows="4" spellcheck="false"></textarea><span class="note">Say “insert” and the name. Use \n for a new line.</span></div>
         <p class="note">Your dictionary and snippets stay in this browser. Nothing you dictate is saved.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= MEETINGS (client edition, management only) ================= -->
+  <main id="view-meetings" hidden>
+    <div style="margin:8px 0 22px"><span class="eyebrow">Management</span><h1 style="font-size:clamp(34px,4.6vw,54px);margin-top:10px">Saved meetings</h1>
+      <p class="muted" style="margin:10px 0 0;max-width:70ch">Every meeting run in Saywell is saved here and in Open WebUI's Meetings knowledge base, so you can also search them in chat. Opening one is logged. Meetings are deleted automatically after <span id="retDays">365</span> days unless you keep them.</p></div>
+    <div class="live-grid">
+      <div class="panel"><ol class="log" id="meetingList" style="max-height:none"></ol></div>
+      <div class="side-col">
+        <div class="panel"><h3 id="mvTitle">Pick a meeting</h3><div class="debrief" id="mvText" style="max-height:60vh;overflow:auto"></div></div>
+        <div class="panel"><h3>Access log</h3><ol class="log" id="auditList"></ol></div>
       </div>
     </div>
   </main>

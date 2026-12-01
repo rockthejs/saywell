@@ -20,7 +20,11 @@ if (handler.client) {
 }
 server.listen(config.port, () => {
   console.log(`${config.appName} (${config.edition} edition) listening on ${config.baseUrl} (${config.dev ? "dev" : "production"}${config.edition === "public" ? `, payments: ${config.paddle.env}` : ""})`);
-  const missing = [
+  const missing = config.edition === "client" ? [
+    !config.client.owuiUrl && "OWUI_URL",
+    !config.client.owuiServiceKey && "OWUI_SERVICE_API_KEY",
+    !config.client.meetingsKbId && "OWUI_MEETINGS_KB_ID"
+  ].filter(Boolean) : [
     !config.assembly.key && "ASSEMBLYAI_API_KEY",
     
     !config.mail.resendKey && "RESEND_API_KEY",

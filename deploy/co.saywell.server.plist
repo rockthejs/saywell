@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Starts Saywell at boot on the Mac Studio and restarts it if it stops.
+     Copy to /Library/LaunchDaemons/, fix the paths and user, then:
+     sudo launchctl bootstrap system /Library/LaunchDaemons/co.saywell.server.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>co.saywell.server</string>
+  <key>UserName</key><string>REPLACE_WITH_MAC_USER</string>
+  <key>WorkingDirectory</key><string>/opt/saywell</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>--disable-warning=ExperimentalWarning</string>
+    <string>server/index.js</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/opt/saywell/data/saywell.log</string>
+  <key>StandardErrorPath</key><string>/opt/saywell/data/saywell.log</string>
+</dict>
+</plist>

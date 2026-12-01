@@ -2,6 +2,7 @@
 import { api, $, $$, esc, toast } from "./api.js";
 import { initLive, usageLine } from "./live.js";
 import { initDictate, usage as dictateUsage } from "./dictate.js";
+import { initMeetings, showMeetings } from "./meetings.js";
 
 let me = null;
 const PLAN_COPY = {
@@ -12,14 +13,21 @@ const PLAN_COPY = {
 
 function route() {
   const tab = (location.hash || "#live").slice(1);
-  const view = ["live", "dictate", "account"].includes(tab) ? tab : "live";
-  for (const v of ["live", "dictate", "account"]) $(`#view-${v}`).hidden = v !== view;
+  const views = ["live", "dictate", "account"].concat(me.isManager ? ["meetings"] : []);
+  const view = views.includes(tab) ? tab : "live";
+  for (const v of ["live", "dictate", "account", "meetings"]) $(`#view-${v}`).hidden = v !== view;
+  if (view === "meetings") showMeetings();
   $$(".tabs a").forEach((a) => a.setAttribute("aria-current", a.dataset.tab === view ? "page" : "false"));
   if (view === "account") renderAccount();
 }
 
 function renderAccount() {
   $("#acctEmail").textContent = me.email;
+  if (me.edition === "client") {
+    $("#usagePanel").innerHTML = `<h3>${esc(me.displayName || me.email)}</h3><p class="muted" style="margin:0">Signed in with your organisation's Open WebUI account${me.isManager ? ", with management access to saved meetings" : ""}. There are no plans or limits on this installation.</p>`;
+    $("#plans").innerHTML = ""; $("#manageBilling").hidden = true; $("#deleteAcct").hidden = true;
+    return;
+  }
   const live = me.usage.live, dict = me.usage.dictate;
   const bar = (used, limit) => `<div class="usage-bar"><i style="width:${Math.min(100, limit ? used / limit * 100 : 0)}%"></i></div>`;
   $("#usagePanel").innerHTML = `<h3>This month</h3>
@@ -80,6 +88,11 @@ async function afterCheckout() {
 }
 
 function refresh() {
+  if (me.edition === "client") {
+    $("#planBadge").textContent = me.isManager ? "Management" : "Team";
+    $("#planBadge").className = "badge pro";
+    return;
+  }
   $("#planBadge").textContent = PLAN_COPY[me.plan].name;
   $("#planBadge").className = "badge" + (me.plan !== "free" ? " pro" : "");
   usageLine(me); dictateUsage(me);
@@ -92,6 +105,10 @@ async function boot() {
   $$("[data-appname]").forEach((el) => { el.textContent = me.appName; });
   document.title = me.appName;
   initLive(me); initDictate(me);
+  if (me.edition === "client") {
+    $('.tabs a[data-tab="meetings"]').hidden = !me.isManager;
+    if (me.isManager) initMeetings();
+  }
   refresh();
   route();
   window.addEventListener("hashchange", route);

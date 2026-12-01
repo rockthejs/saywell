@@ -8,6 +8,8 @@ A live adviser for meetings and pitches, plus dictation that writes clean text. 
 
 There are no npm dependencies. It needs Node 22.13 or newer and nothing else.
 
+**Two editions.** The public subscription app is the default. The **client edition** (`EDITION=client`) installs next to a client's Open WebUI: Open WebUI sign-in, Parakeet speech and Ollama on their own hardware, company knowledge during meetings, and meetings saved for management for 12 months. See `docs/CLIENT-EDITION.md`.
+
 **Going live?** Follow `docs/SETUP.md`, then `docs/TEST-PLAN.md`. Legal drafts are in `docs/legal/`, and the name check is in `docs/name-and-domain.md`.
 
 ---
@@ -136,7 +138,11 @@ server/
   providers.js  AssemblyAI token minting
   llm.js        AI providers: OpenRouter (zero retention), Anthropic, Ollama, OpenAI-compatible
   prompts.js    adviser and debrief prompts
-  db.js         SQLite: accounts and usage only
+  db.js         SQLite: accounts and usage only (client edition: also an index of saved meetings and an access log)
+  client.js     client edition: Open WebUI sign-in, knowledge search, saving meetings, retention
+  owui.js       Open WebUI API client
+  ws.js         small WebSocket server (client edition speech)
+  stt-server.js voice-activity segmenter and Parakeet relay
   config.js     environment variables
 public/
   index.html    landing page and sign-in
@@ -149,7 +155,7 @@ public/
   admin.html    usage and card-feedback counts for admins
   js/pcm-worklet.js  16 kHz PCM conversion
   js/live.js, dictate.js, app.js, signin.js, api.js
-test/           node --test suites; test/e2e/browser_e2e.py is an optional headless-Chrome run
+test/           node --test suites; test/e2e/ has optional headless-Chrome runs for both editions and fake-services.mjs
 docs/           setup, test plan, legal drafts, name research
 ```
 
@@ -158,7 +164,7 @@ docs/           setup, test plan, legal drafts, name research
 ## What's been tested, and what to test first
 
 Tested:
-- 31 automated tests: both engines, auth, Paddle signature checks and plan changes, usage limits, origin checks, and that nothing reaches the logs or the database.
+- 37 automated tests (including the client edition with stand-in Open WebUI, Parakeet and Ollama): both engines, auth, Paddle signature checks and plan changes, usage limits, origin checks, and that nothing reaches the logs or the database.
 - A full browser run in headless Chrome with a fake mic, a fake meeting tab and a fake speech service: sign-in, brief, live meeting, cards, feedback, debrief, account page and dictation.
 
 Not yet tested against the real services. Check these first with your own keys:
