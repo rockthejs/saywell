@@ -40,4 +40,4 @@ You can delete your account at any time. We may suspend accounts that break thes
 ## 10. Law
 These terms are governed by the law of England and Wales.
 
-Contact: [support@yourdomain]
+Contact: support@gosaywell.com

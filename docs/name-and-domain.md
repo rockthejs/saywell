@@ -1,5 +1,9 @@
 # Name and domain check: "Saywell"
 
+**Decided (1 December 2026):** the name stays **Saywell**, and the domain is **gosaywell.com** (bought). saywell.com, saywell.app and saywell.co.uk were all taken. getsaywell.co.uk was free and is worth buying as UK protection, redirected to gosaywell.com. Keep "Saywell" on its own in the logo and the app; the "go" is only the address. If saywell.com ever comes up for sale at a sensible price, buy it and redirect.
+
+Alternatives looked at and dropped: Aside and Cue (taken by direct competitors), Patter, Murmur, Earshot, Saylo, TalkCoach (taken), Tipoff, Spiel, Sidecoach (possible but not preferred), meetingadvisor.app (descriptive; fine only as a redirect).
+
 Researched 1 December 2026. This is desk research from public web results, not a legal clearance search.
 
 ## What already uses the name

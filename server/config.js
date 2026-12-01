@@ -32,7 +32,7 @@ export const config = {
 
   mail: {
     resendKey: env.RESEND_API_KEY || "",
-    from: env.MAIL_FROM || "Saywell <login@example.com>"
+    from: env.MAIL_FROM || "Saywell <login@gosaywell.com>"
   },
 
   assembly: {

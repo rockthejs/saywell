@@ -85,7 +85,7 @@ It's one Node process plus a SQLite file, so any host with a persistent disk wor
 2. Create a service from the repo using the `Dockerfile`.
 3. Attach a persistent volume at `/app/data`.
 4. Set the environment variables from `.env.example`. `BASE_URL` must be the public https address.
-5. Point your domain at it (for example `app.saywell.co.uk`) and turn on HTTPS. Browsers only allow the microphone on https.
+5. Point gosaywell.com at it and turn on HTTPS. Browsers only allow the microphone on https.
 
 **Your own server**: run `npm start` behind Caddy or nginx for HTTPS, and back up `data/saywell.db`.
 

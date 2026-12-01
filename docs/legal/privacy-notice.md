@@ -45,4 +45,4 @@ Some providers are US companies. Where data leaves the UK, we rely on the UK Int
 
 ## Your rights
 
-You can ask to see, correct or delete your data, or object to how we use it. Account deletion is self-service under Account → Delete account. For anything else, email [privacy@yourdomain]. You can also complain to the Information Commissioner's Office (ico.org.uk).
+You can ask to see, correct or delete your data, or object to how we use it. Account deletion is self-service under Account → Delete account. For anything else, email privacy@gosaywell.com. You can also complain to the Information Commissioner's Office (ico.org.uk).
