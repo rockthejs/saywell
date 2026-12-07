@@ -36,13 +36,14 @@ Nothing leaves their network.
 
 ## 2. Parakeet speech server
 
-Run an OpenAI-compatible transcription server on the Mac Studio. For example, `parakeet-api` uses MLX on Apple Silicon:
+Saywell ships its own small Parakeet server in `deploy/parakeet/` (MLX on Apple Silicon, OpenAI-compatible, starts at login). On the Mac Studio:
 
 ```bash
-pip install parakeet-api          # or follow its README
-parakeet-api --host 127.0.0.1 --port 8000
-curl -F file=@test.wav -F model=parakeet-tdt-0.6b-v3 http://127.0.0.1:8000/v1/audio/transcriptions
+bash deploy/parakeet/install.sh
+curl -F file=@test.mp3 http://127.0.0.1:8178/v1/audio/transcriptions
 ```
+
+The same server can also be Open WebUI's speech-to-text engine (Admin Panel > Settings > Audio > Speech-to-Text: OpenAI, base URL `http://localhost:8178/v1`, or `http://host.docker.internal:8178/v1` when Open WebUI runs in Docker). See `deploy/parakeet/README.md`.
 
 How it connects:
 - **Settings:** point `SPEECH_SERVER_URL` at it.

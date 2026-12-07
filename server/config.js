@@ -69,7 +69,7 @@ export const config = {
     managementGroup: env.MANAGEMENT_GROUP || "Management",
     managementEmails: (env.MANAGEMENT_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
     retentionDays: Number(env.RETENTION_DAYS || 365),
-    speechUrl: env.SPEECH_SERVER_URL || "http://127.0.0.1:8000/v1/audio/transcriptions",
+    speechUrl: env.SPEECH_SERVER_URL || "http://127.0.0.1:8178/v1/audio/transcriptions",
     speechModel: env.SPEECH_SERVER_MODEL || "parakeet-tdt-0.6b-v3",
     speechLanguage: env.SPEECH_LANGUAGE || "",
     dictionaryFile: env.SPEECH_DICTIONARY_FILE || ""
