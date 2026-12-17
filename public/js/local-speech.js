@@ -37,6 +37,20 @@ export function punctuateIfBare(text) {
   return t + (QUESTION_START.test(t) ? "?" : ".");
 }
 
+
+/**
+ * On-device speech often keeps one result open for minutes when nobody pauses (podcasts, fast talkers).
+ * Decide when to cut a finished chunk off the front of a still-growing result so the transcript and the
+ * adviser get regular turns. Returns the word index to cut up to, or 0 to wait.
+ */
+export const CHUNK = { words: 45, seconds: 20, minWords: 15, holdBack: 3 };
+export function chunkCut(totalWords, emitted, msSinceChunk, c = CHUNK) {
+  const fresh = totalWords - emitted;
+  if (fresh - c.holdBack < c.minWords) return 0;                       // keep the last few words: they still change
+  if (fresh >= c.words || msSinceChunk >= c.seconds * 1000) return totalWords - c.holdBack;
+  return 0;
+}
+
 export class LocalSpeechStream {
   /**
    * @param {object} o
@@ -83,22 +97,28 @@ export class LocalSpeechStream {
     this.startedAt = Date.now();
 
     rec.onstart = () => this.onState("listening");
+    const emitted = new Map();   // result index -> words already sent as turns
     rec.onresult = (e) => {
       let partial = "";
+      const send = (words) => {
+        const clean = punctuateIfBare(words.join(" "));
+        if (!clean) return;
+        const durationMs = this.turnStart ? Date.now() - this.turnStart : words.length * 380;
+        this.onTurn({ text: clean, durationMs });
+      };
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i], text = r[0] ? r[0].transcript : "";
+        const r = e.results[i], words = (r[0] ? r[0].transcript : "").trim().split(/\s+/).filter(Boolean);
+        const done = emitted.get(i) || 0;
         if (r.isFinal) {
-          const clean = punctuateIfBare(text);
           this.onPartial("");
-          if (clean) {
-            const words = clean.split(/\s+/).length;
-            const durationMs = this.turnStart ? Date.now() - this.turnStart : words * 380;
-            this.onTurn({ text: clean, durationMs });
-          }
+          if (words.length > done) send(words.slice(done));
+          emitted.delete(i);
           this.turnStart = 0;
         } else {
           if (!this.turnStart) this.turnStart = Date.now();
-          partial += text;
+          const cut = chunkCut(words.length, done, Date.now() - this.turnStart);
+          if (cut > done) { send(words.slice(done, cut)); emitted.set(i, cut); this.turnStart = Date.now(); }
+          partial += (partial ? " " : "") + words.slice(emitted.get(i) || 0).join(" ");
         }
       }
       if (partial) this.onPartial(partial.trim());

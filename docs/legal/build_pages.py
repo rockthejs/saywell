@@ -174,6 +174,7 @@ We keep your email address, your plan and how much you've used Saywell. We never
 - **Speech on your device:** in Chrome and Edge, speech is usually turned into text by your own browser and never leaves your computer.
 - **Cloud speech:** if your browser can't do that, or you choose high accuracy, your audio goes from your browser to our speech provider, AssemblyAI, in the EU. It's transcribed and not kept.
 - **Cards and debriefs:** the text of the conversation, your brief and your notes are sent through OpenRouter, with zero data retention enforced, to an AI model hosted in Europe (for example Anthropic's Claude on Google Cloud or Amazon Web Services). They're processed and not kept, and not used to train models.
+- **Running summary and look-ups:** the same route writes the "So far" summary during a meeting. If you tap a highlighted term to learn more, the word or phrase you tapped (and nothing else from your meeting) is also searched on the web through OpenRouter's search partner, Exa, and the result is explained using your meeting for context.
 - **In your browser:** transcripts, cards and debriefs exist only in your browser tab. Closing the tab removes them. Briefs you choose to save stay in your browser, not on our servers.
 
 ## Who we share data with
@@ -183,7 +184,7 @@ We use these service providers, who process data for us under contract:
 - **Resend** (sign-in emails, EU region)
 - **Cloudflare** (domain name service and forwarding of emails sent to our addresses)
 - **AssemblyAI** (cloud speech, EU region)
-- **OpenRouter** and the AI provider it routes to (cards and debriefs, zero retention)
+- **OpenRouter** and the AI provider it routes to (cards, summaries and debriefs, zero retention), and Exa (web search for a term you tap, which receives only that term)
 - **Google Fonts** (the website's typefaces, which means your browser contacts Google)
 
 We may also share data with professional advisers, such as lawyers and accountants, and with authorities where the law requires it. We don't sell personal data or use it for advertising.

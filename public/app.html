@@ -143,6 +143,11 @@
         <div class="panel"><ol class="transcript" id="transcript" aria-live="polite"><li class="empty">Listening. The transcript appears here as people speak.</li></ol></div>
         <div class="side-col">
           <div class="hud idle" id="hud" aria-live="polite"><span class="kind"><i></i>Adviser</span><span class="txt">Listening. Quiet until something matters.</span></div>
+          <details class="panel sofar" id="sofarBox" open>
+            <summary><h3>So far</h3><span class="note" id="sofarWhen">Summary appears after a minute or two.</span></summary>
+            <ul class="sofar-points" id="sofarPoints"></ul>
+            <div class="explain" id="explainBox" hidden aria-live="polite"></div>
+          </details>
           <div class="panel">
             <div class="stats">
               <div class="stat"><span class="eyebrow">Your airtime</span><b id="stShare">0%</b></div>

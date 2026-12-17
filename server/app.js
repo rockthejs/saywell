@@ -4,11 +4,11 @@ import { join, normalize, extname, resolve } from "node:path";
 import { signSession, verifySession, sessionCookie, clearCookie, newLoginToken, hashToken, validEmail, sendLoginEmail } from "./auth.js";
 import { verifyPaddleSignature, applySubscriptionEvent, planFor, remaining, portalUrl, paddleApiBase } from "./billing.js";
 import { sttSocketUrl } from "./providers.js";
-import { complete, stream, notReady, parseJsonReply } from "./llm.js";
+import { complete, stream, notReady, parseJsonReply, webLookup } from "./llm.js";
 import { createClientEdition } from "./client.js";
 import { acceptWebSocket } from "./ws.js";
 import { attachSpeechSocket } from "./stt-server.js";
-import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser } from "./prompts.js";
+import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser } from "./prompts.js";
 
 const PUBLIC = resolve("public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -257,6 +257,49 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         card.fromDocs = knowledge.some((k) => { const name = String(k.source || "").toLowerCase(); return name && (src.includes(name) || name.includes(src)); });
       }
       send(res, 200, { card, sources: knowledge.length });
+    },
+
+    "POST /api/summary": async (req, res) => {
+      checkOrigin(req);
+      const user = requireUser(req);
+      const body = await readJson(req, 64 * 1024);
+      activeSession(user, body.sessionId, "live");
+      if (!allow(`summary:${user.id}`, 1, 30000)) return send(res, 200, { summary: null, skipped: "rate" });
+      if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
+      const text = await complete({ ai: config.ai, job: "live", system: SUMMARY_SYSTEM, user: summaryUser(body), maxTokens: 500, fetchImpl, onUsage: track("summary") });
+      const out = parseJsonReply(text);
+      const points = Array.isArray(out && out.points) ? out.points.map((x) => String(x).slice(0, 300)).filter(Boolean).slice(0, 6) : [];
+      const terms = Array.isArray(out && out.terms) ? out.terms
+        .map((t) => ({ term: String((t && t.term) || "").trim().slice(0, 60), kind: String((t && t.kind) || "other").slice(0, 12) }))
+        .filter((t) => t.term.length > 1 && points.some((p) => p.toLowerCase().includes(t.term.toLowerCase()))).slice(0, 8) : [];
+      send(res, 200, { summary: points.length ? { points, terms } : null });
+    },
+
+    "POST /api/explain": async (req, res) => {
+      checkOrigin(req);
+      const user = requireUser(req);
+      const body = await readJson(req, 32 * 1024);
+      activeSession(user, body.sessionId, "live");
+      if (!allow(`explain:${user.id}`, 20, 60 * 60000)) throw new HttpError(429, "That's a lot of look-ups this hour. Try again later.");
+      if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
+      const term = String(body.term || "").trim().slice(0, 60);
+      if (!term) throw new HttpError(400, "Nothing to explain.");
+      // Only the term goes to the web search; the conversation never does. Client installs stay offline.
+      let web = null;
+      const wantsWeb = !client && body.kind !== "number";
+      if (wantsWeb) {
+        try { web = await webLookup({ ai: config.ai, query: term, fetchImpl, onUsage: track("lookup") }); }
+        catch (e) { log(JSON.stringify({ level: "warn", msg: "web lookup failed", status: e.status })); }
+      }
+      let knowledge = [];
+      if (client) { try { knowledge = await client.knowledge(user, term); } catch { /* fine without */ } }
+      const notes = knowledge.length ? `${body.brief && body.brief.notes ? body.brief.notes + "\n" : ""}${knowledge.slice(0, 3).map((k) => `${k.source}: ${String(k.text).slice(0, 500)}`).join("\n")}` : undefined;
+      const text = await complete({ ai: config.ai, job: "live", system: EXPLAIN_SYSTEM,
+        user: explainUser({ brief: notes ? { ...body.brief, notes } : body.brief, term, context: body.context, web }), maxTokens: 300, fetchImpl, onUsage: track("explain") });
+      const out = parseJsonReply(text) || {};
+      const clean = (v) => String(v || "").slice(0, 400);
+      send(res, 200, { term, what: clean(out.what), why: clean(out.why), ask: clean(out.ask),
+        sources: web ? web.sources : [], docs: knowledge.slice(0, 3).map((k) => k.source) });
     },
 
     "POST /api/debrief": async (req, res) => {

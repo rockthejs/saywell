@@ -26,6 +26,8 @@ async function fakeFetch(url, init = {}) {
       } });
       return new Response(stream, { status: 200 });
     }
+    if (/running summary/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: '{"points":["Gibb built ResalePal for $20 and reached $8K a month.","A KSL news segment grew it 500% in two weeks."],"terms":[{"term":"ResalePal","kind":"product"},{"term":"KSL","kind":"company"},{"term":"Zebra","kind":"other"}]}' }], usage: { input_tokens: 500, output_tokens: 60 } }), { status: 200 });
+    if (/explain a term/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: '{"what":"An app that prices items from a photo.","why":"It is the business being discussed.","ask":"What does each lookup cost you?"}' }], usage: { input_tokens: 400, output_tokens: 50 } }), { status: 200 });
     return new Response(JSON.stringify({ content: [{ type: "text", text: '{"show":true,"type":"answer","text":"Give the price: £18k fixed.","why":"Asked twice.","source":"Pilot price","confidence":0.9}' }], usage: { input_tokens: 900, output_tokens: 40 } }), { status: 200 });
   }
   if (u.includes("paddle.com/customers/")) return new Response(JSON.stringify({ data: { urls: { general: { overview: "https://customer-portal.paddle.com/x" } } } }), { status: 200 });
@@ -107,6 +109,20 @@ test("live session: token, advise, debrief, and nothing logged", async () => {
   const again = await api("POST", "/api/advise", { sessionId: s.json.id, brief: {}, transcript: "x", shown: [] });
   assert.equal(again.json.skipped, "rate", "rate limited per user");
 
+  // Running summary: terms that aren't in the points are dropped, so every highlight has something to click.
+  const sum = await api("POST", "/api/summary", { sessionId: s.json.id, brief: { goal: "learn" }, previous: null, recent: "00:10 Them: Gibb built ResalePal NIGHTJAR" });
+  assert.equal(sum.status, 200);
+  assert.equal(sum.json.summary.points.length, 2);
+  assert.deepEqual(sum.json.summary.terms.map((t) => t.term), ["ResalePal", "KSL"]);
+  assert.equal((await api("POST", "/api/summary", { sessionId: s.json.id, brief: {}, recent: "x" })).json.skipped, "rate");
+  // Explain a term: the meeting text never goes to a web search (and there's none when the provider isn't OpenRouter).
+  const ex = await api("POST", "/api/explain", { sessionId: s.json.id, brief: { notes: secret }, term: "ResalePal", kind: "product", context: "Them: ResalePal NIGHTJAR" });
+  assert.equal(ex.status, 200);
+  assert.match(ex.json.what, /prices items/);
+  assert.match(ex.json.ask, /\?$/);
+  assert.deepEqual(ex.json.sources, []);
+  assert.ok(!calls.some((c) => c.url.includes("openrouter")), "no web lookup without OpenRouter");
+
   const deb = await api("POST", "/api/debrief", { brief: { notes: secret }, transcript: "00:10 David: hi", cards: [] });
   assert.equal(deb.status, 200);
   assert.match(deb.json, /How it went\nGood meeting\./);
@@ -114,6 +130,12 @@ test("live session: token, advise, debrief, and nothing logged", async () => {
   const beat = await api("POST", "/api/sessions/beat", { id: s.json.id, seconds: 60 });
   assert.equal(beat.status, 200);
   assert.ok(db.usage(db.userByEmail("john@example.com").id, "live").seconds <= 6, "server clamps to real elapsed time");
+  // The quiet hint reaches the prompt.
+  await new Promise((r) => setTimeout(r, 6100));
+  const before = calls.length;
+  await api("POST", "/api/advise", { sessionId: s.json.id, brief: { goal: "g" }, transcript: "00:10 Them: blah", shown: [], hint: { quiet: 240 } });
+  assert.match(JSON.parse(calls.at(-1).body).messages[0].content, /said nothing for about 4 minutes/);
+  assert.ok(calls.length > before);
 
   assert.ok(!logs.join("\n").includes("NIGHTJAR"), "meeting content never reaches the logs");
   assert.ok(!logs.filter((l) => !l.startsWith("[dev]")).join("\n").includes("t="), "sign-in tokens never reach the access log");
@@ -224,4 +246,20 @@ test("legal pages are published and linked for Paddle's domain review", async ()
   }
   const home = await (await fetch(base + "/")).text();
   for (const link of ['href="/terms"', 'href="/privacy"', 'href="/refunds"']) assert.ok(home.includes(link), link);
+});
+
+test("web lookups send only the term and return their sources", async () => {
+  const { webLookup } = await import("../server/llm.js");
+  let sent;
+  const fetchImpl = async (url, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({ choices: [{ message: { content: "ResalePal is an app.", annotations: [
+    { type: "url_citation", url_citation: { url: "https://tryresalepal.com", title: "ResalePal" } },
+    { type: "url_citation", url_citation: { url: "https://tryresalepal.com", title: "dupe" } }] } }], usage: { prompt_tokens: 10, completion_tokens: 5, cost: 0.004 } }), { status: 200 }); };
+  const ai = { live: { provider: "openrouter", model: "anthropic/claude-haiku-5.5" }, providers: { openrouter: { key: "k", baseUrl: "https://openrouter.ai/api/v1", order: ["google-vertex/europe"] } } };
+  const r = await webLookup({ ai, query: "ResalePal", fetchImpl });
+  assert.equal(r.text, "ResalePal is an app.");
+  assert.deepEqual(r.sources, [{ url: "https://tryresalepal.com", title: "ResalePal" }]);
+  assert.deepEqual(sent.plugins, [{ id: "web", engine: "exa", max_results: 3 }]);
+  assert.equal(sent.provider.zdr, true);
+  assert.equal(sent.messages[1].content, 'What is "ResalePal"?', "only the term is sent");
+  assert.equal(await webLookup({ ai: { live: { provider: "ollama" } }, query: "x" }), null);
 });

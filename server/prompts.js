@@ -29,7 +29,7 @@ Write in plain British English. No em dashes.
 Reply with JSON only, no prose:
 {"show": true|false, "type": "ask|add|answer|clarify|close", "text": "max 14 words, imperative, may include the exact words to say", "why": "max 16 words", "source": "the note used, short, or empty", "confidence": 0.0-1.0}`;
 
-export function advisorUser({ brief, mode, transcript, shown, knowledge }) {
+export function advisorUser({ brief, mode, transcript, shown, knowledge, hint }) {
   const b = cleanBrief(brief);
   return `Meeting goal: ${b.goal || "not given"}
 Audience: ${AUDIENCE[b.audience]}
@@ -48,7 +48,7 @@ ${clipMiddle(transcript, 30000)}
 Cards already shown (do not repeat or rephrase):
 ${(Array.isArray(shown) ? shown : []).slice(-20).map((s) => "- " + clip(s, 200)).join("\n") || "none"}
 
-Decide whether to show ONE card now.`;
+${hint && hint.quiet ? `OUR SIDE has said nothing for about ${Math.round(hint.quiet / 60)} minutes while the other side talks. If there's a natural opening, suggest one sharp question or one point from the notes that gets them back into the conversation (type "ask" or "add"). Still show nothing if there's genuinely no good opening.\n\n` : ""}Decide whether to show ONE card now.`;
 }
 
 export const DEBRIEF_SYSTEM = `You write short, candid post-meeting debriefs for the team that ran the meeting. Be specific and kind but honest.
@@ -89,14 +89,15 @@ Part ${index + 1} of ${total} of the transcript:
 ${part}`;
 }
 
-export function debriefUser({ brief, transcript, cards, sectionNotes }) {
+export function debriefUser({ brief, transcript, cards, sectionNotes, summary }) {
   const b = cleanBrief(brief);
+  const running = Array.isArray(summary) && summary.length ? `\nRunning summary kept during the meeting: ${summary.slice(0, 8).map((x) => clip(x, 240)).join(" | ")}` : "";
   if (Array.isArray(sectionNotes) && sectionNotes.length) {
     return `Goal: ${b.goal || "not given"}
 Audience: ${AUDIENCE[b.audience]}
 OUR SIDE: ${b.ourSide}
 Notes they had: ${b.notes || "none"}
-Cards the advisor showed during the meeting: ${(Array.isArray(cards) ? cards : []).slice(-30).map((c) => clip(c, 200)).join(" | ") || "none"}
+Cards the advisor showed during the meeting: ${(Array.isArray(cards) ? cards : []).slice(-30).map((c) => clip(c, 200)).join(" | ") || "none"}${running}
 
 This was a long meeting, so here are working notes on each part in order, then the last stretch word for word.
 ${sectionNotes.map((n, i) => `Part ${i + 1}:\n${clip(n, 2000)}`).join("\n\n")}
@@ -108,8 +109,48 @@ ${String(transcript || "").slice(-12000)}`;
 Audience: ${AUDIENCE[b.audience]}
 OUR SIDE: ${b.ourSide}
 Notes they had: ${b.notes || "none"}
-Cards the advisor showed during the meeting: ${(Array.isArray(cards) ? cards : []).slice(-30).map((c) => clip(c, 200)).join(" | ") || "none"}
+Cards the advisor showed during the meeting: ${(Array.isArray(cards) ? cards : []).slice(-30).map((c) => clip(c, 200)).join(" | ") || "none"}${running}
 
 Transcript:
 ${clipMiddle(transcript, 120000)}`;
+}
+
+// Running summary, refreshed every minute or two during a meeting.
+export const SUMMARY_SYSTEM = `You keep a running summary of a live conversation for someone taking part in it (OUR SIDE).
+Update the previous summary with what was said since. Keep it to the 4 to 6 most useful points overall, newest last, each under 20 words.
+Prefer concrete things: decisions, numbers, names, products, claims, problems, questions asked. No filler, no repetition.
+Also list up to 8 "terms" that appear word for word in your points and that someone might want explained: products, companies, people, places, jargon, figures. Use the exact spelling from your points.
+Only use what's in the transcript. Plain British English. No em dashes.
+Reply with JSON only: {"points": ["..."], "terms": [{"term": "...", "kind": "product|company|person|place|jargon|number|other"}]}`;
+
+export function summaryUser({ brief, previous, recent }) {
+  const b = cleanBrief(brief);
+  const prev = previous && Array.isArray(previous.points) && previous.points.length ? previous.points.map((x) => "- " + clip(x, 240)).join("\n") : "none yet";
+  return `Conversation goal for OUR SIDE: ${b.goal || "not given"}
+OUR SIDE: ${b.ourSide}. Other side: ${b.theirSide}.
+
+Previous summary:
+${prev}
+
+New transcript since then, oldest first:
+${clip(recent, 12000)}
+
+Return the updated summary.`;
+}
+
+// Explaining a highlighted term, in the context of this conversation.
+export const EXPLAIN_SYSTEM = `You explain a term that came up in a live conversation, for someone taking part in it (OUR SIDE).
+Write 2 or 3 short sentences: what it is, then why it matters in this conversation. Then one useful question OUR SIDE could ask about it.
+Use the web findings and the notes when given; don't invent facts. If you're unsure what it is, say so plainly.
+Plain British English. No em dashes.
+Reply with JSON only: {"what": "...", "why": "...", "ask": "..."}`;
+
+export function explainUser({ brief, term, context, web }) {
+  const b = cleanBrief(brief);
+  return `Term: ${clip(term, 120)}
+Conversation goal: ${b.goal || "not given"}
+Notes OUR SIDE has: ${b.notes || "none"}
+${web && web.text ? `Web findings:\n${clip(web.text, 1500)}\n` : "No web findings.\n"}
+Where it came up (recent transcript):
+${clip(context, 3000)}`;
 }

@@ -175,3 +175,18 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .picker .toggle::before { content: ""; display: inline-block; width: 26px; height: 14px; border-radius: 8px; background: var(--insert); margin-right: 6px; vertical-align: -2px; }
 .picker .pk-share { margin-left: auto; background: var(--insert); color: var(--paper); border-radius: 999px; padding: 4px 12px; font-weight: 600; }
 .picker b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--strike); color: #fff; font: 700 11px/1 var(--font-body); margin-left: 6px; vertical-align: 1px; }
+
+/* Running summary with clickable terms */
+.sofar summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.sofar summary::-webkit-details-marker { display: none; }
+.sofar summary h3 { margin: 0; white-space: nowrap; flex-shrink: 0; }
+.sofar summary .note { text-align: right; }
+.sofar-points { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.sofar-points li.fresh { animation: sofarIn .6s ease-out; }
+@keyframes sofarIn { from { background: var(--insert-wash); } to { background: transparent; } }
+.term { all: unset; cursor: pointer; border-bottom: 1.5px dotted var(--insert); color: var(--ink); font-weight: 600; }
+.term:hover, .term:focus-visible { background: var(--insert-wash); border-bottom-style: solid; }
+.explain { margin-top: 12px; border-top: 1px solid var(--rule); padding-top: 10px; font-size: 14px; display: grid; gap: 6px; }
+.explain .x-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.explain .x-ask { background: var(--insert-wash); border-radius: 8px; padding: 6px 8px; }
+.explain .x-src { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }

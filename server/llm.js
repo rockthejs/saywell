@@ -161,3 +161,34 @@ export function parseJsonReply(text) {
   if (!m) return null;
   try { return JSON.parse(m[0]); } catch { return null; }
 }
+
+/**
+ * Look something up on the web through OpenRouter's search plugin. Only the query is sent, never meeting text.
+ * Returns { text, sources: [{ url, title }] }, or null when the live provider isn't OpenRouter.
+ */
+export async function webLookup({ ai, query, fetchImpl = fetch, onUsage, maxResults = 3 }) {
+  if (ai.live.provider !== "openrouter") return null;
+  const p = ai.providers.openrouter;
+  const headers = { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` };
+  if (p.referer) headers["HTTP-Referer"] = p.referer;
+  if (p.title) headers["X-Title"] = p.title;
+  const body = {
+    model: ai.live.model,
+    max_tokens: 350,
+    messages: [
+      { role: "system", content: "Answer from the web results in 3 short factual sentences, plain British English, no em dashes. If the results don't cover it, say so." },
+      { role: "user", content: `What is "${String(query).slice(0, 120)}"?` }
+    ],
+    plugins: [{ id: "web", engine: "exa", max_results: maxResults }],
+    provider: { zdr: true, data_collection: "deny", ...(p.order.length ? { order: p.order } : {}) }
+  };
+  const res = await fetchImpl(`${p.baseUrl}/chat/completions`, { method: "POST", headers, body: JSON.stringify(body) });
+  if (!res.ok) throw fail(res, "openrouter");
+  const json = await res.json();
+  if (onUsage && json.usage) { try { onUsage({ model: ai.live.model, ...usageOf(json.usage) }); } catch { /* never block */ } }
+  const msg = (json.choices && json.choices[0] && json.choices[0].message) || {};
+  const seen = new Set();
+  const sources = (msg.annotations || []).map((a) => a.url_citation || a).filter((c) => c && c.url && !seen.has(c.url) && seen.add(c.url))
+    .slice(0, maxResults).map((c) => ({ url: c.url, title: String(c.title || c.url).slice(0, 120) }));
+  return { text: String(msg.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim(), sources };
+}

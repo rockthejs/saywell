@@ -9,3 +9,12 @@ test("bare on-device text gets a capital and the right ending", () => {
   assert.equal(punctuateIfBare("Already punctuated!"), "Already punctuated!");
   assert.equal(punctuateIfBare("   "), "");
 });
+
+test("long on-device results are cut into regular chunks", async () => {
+  const { chunkCut } = await import("../public/js/local-speech.js");
+  assert.equal(chunkCut(10, 0, 1000), 0, "short and recent: wait");
+  assert.equal(chunkCut(48, 0, 5000), 45, "45 fresh words: cut, keeping the last 3");
+  assert.equal(chunkCut(20, 0, 21000), 17, "20 seconds: cut");
+  assert.equal(chunkCut(60, 45, 21000), 0, "too few new words since the last cut");
+  assert.equal(chunkCut(65, 45, 21000), 62);
+});

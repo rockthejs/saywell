@@ -212,12 +212,14 @@ async function begin({ m, tab, mic, session, engineName }) {
   const ctx = await audioContext();
   const t0 = performance.now();
   M = { state: "live", mode: m, brief: b, engine, ctx, tab, mic, sessionId: session.id, startedAt: Date.now(), t0,
-        streams: {}, partial: {}, thinking: false, timers: [], pip: null, ended: false, debrief: "", engineName };
+        streams: {}, partial: {}, thinking: false, timers: [], pip: null, ended: false, debrief: "", engineName,
+        summary: null, summaryAt: 0, summaryTurns: 0, summarising: false, explainCache: new Map() };
   const now = () => (performance.now() - t0) / 1000;
   M.now = now;
 
   $("#transcript").innerHTML = `<li class="empty">Listening. The transcript appears here as people speak.</li>`;
   $("#log").innerHTML = ""; renderHud(); renderStats();
+  $("#sofarPoints").innerHTML = ""; $("#explainBox").hidden = true; $("#sofarWhen").textContent = "Summary appears after a minute or two.";
   $("#lvlThemWrap").hidden = m !== "call";
   $("#engineBadge").textContent = engineName === "local" ? "On-device speech" : account.edition === "client" ? "Office speech server" : "Cloud speech";
   show("live");
@@ -267,6 +269,7 @@ async function begin({ m, tab, mic, session, engineName }) {
     const c = engine.tick(t);
     if (c) addCard(c);
     renderStats();
+    maybeSummarise(t);
   }, 1000));
 }
 
@@ -292,7 +295,7 @@ function onTurn(turn) {
   ol.insertBefore(li, firstPartial);
   autoscroll();
   r.cards.forEach(addCard);
-  if (r.askLLM) askAdviser();
+  if (r.askLLM) askAdviser(r.hint);
   renderStats();
 }
 
@@ -309,7 +312,7 @@ function renderPartials() {
 }
 function autoscroll() { const ol = $("#transcript"); if (ol.scrollHeight - ol.scrollTop - ol.clientHeight < 160) ol.scrollTop = ol.scrollHeight; }
 
-async function askAdviser() {
+async function askAdviser(hint) {
   if (M.thinking) return;
   const t = M.now();
   M.engine.markLLM(t);
@@ -317,13 +320,79 @@ async function askAdviser() {
   try {
     const { card } = await api("/api/advise", {
       sessionId: M.sessionId, brief: M.brief, mode: M.mode,
-      transcript: M.engine.transcript(60), shown: M.engine.cards.map((c) => c.text)
+      transcript: M.engine.transcript(60), shown: M.engine.cards.map((c) => c.text), hint
     });
     if (M && M.state === "live") { const c = M.engine.acceptAICard(card, M.now()); if (c) addCard(c); }
   } catch (e) {
     if (e.status === 503) toast("AI cards aren't available right now. Rule-based nudges still work.");
   } finally {
     if (M) { M.thinking = false; renderHud(); }
+  }
+}
+
+/* ---------- running summary ("So far") and term look-ups ---------- */
+const SUMMARY_EVERY = 75;          // seconds between refreshes, once there's something new
+function maybeSummarise(t) {
+  if (!M || M.state !== "live" || M.summarising) return;
+  const turns = M.engine.turns;
+  const fresh = turns.slice(M.summaryTurns);
+  const words = fresh.reduce((n, x) => n + x.w, 0);
+  if (words < 40 || t - M.summaryAt < (M.summary ? SUMMARY_EVERY : 45)) return;
+  M.summarising = true;
+  const upto = turns.length;
+  const recent = fresh.map((x) => `${mmss(x.start)} ${x.who}: ${x.text}`).join("\n");
+  api("/api/summary", { sessionId: M.sessionId, brief: M.brief, previous: M.summary, recent })
+    .then(({ summary }) => {
+      if (!M || !summary) return;
+      M.summary = summary; M.summaryAt = M.now(); M.summaryTurns = upto;
+      renderSummary();
+    })
+    .catch(() => {})
+    .finally(() => { if (M) { M.summarising = false; if (!M.summary) M.summaryAt = M.now(); } });
+}
+
+function highlight(point, terms) {
+  // Escape first, then wrap each term (longest first) in a button the person can click.
+  let html = esc(point);
+  const sorted = [...terms].sort((a, b) => b.term.length - a.term.length);
+  const used = new Set();
+  for (const t of sorted) {
+    const safe = esc(t.term).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(^|[^\\w>"=])(${safe})(?![\\w<"])`, "i");   // never inside a tag or attribute
+    if (used.has(t.term.toLowerCase()) || !re.test(html)) continue;
+    html = html.replace(re, (m, pre, word) => `${pre}<button type="button" class="term" data-term="${esc(t.term)}" data-kind="${esc(t.kind)}">${word}</button>`);
+    used.add(t.term.toLowerCase());
+  }
+  return html;
+}
+
+function renderSummary() {
+  const { points, terms } = M.summary;
+  const old = new Set($$("#sofarPoints li").map((li) => li.dataset.p));
+  $("#sofarPoints").innerHTML = points.map((p) => `<li data-p="${esc(p)}" class="${old.has(p) ? "" : "fresh"}">${highlight(p, terms)}</li>`).join("");
+  $("#sofarWhen").textContent = `Updated ${mmss(M.now())}. Tap an underlined term to learn more.`;
+  $$("#sofarPoints .term").forEach((b) => b.addEventListener("click", () => explain(b.dataset.term, b.dataset.kind)));
+}
+
+async function explain(term, kind) {
+  const box = $("#explainBox");
+  box.hidden = false;
+  const key = term.toLowerCase();
+  const head = `<div class="x-head"><strong>${esc(term)}</strong><button class="chip" type="button" id="explainClose">Close</button></div>`;
+  const wire = () => { const c = $("#explainClose"); if (c) c.addEventListener("click", () => { box.hidden = true; }); };
+  if (M.explainCache.has(key)) { box.innerHTML = head + M.explainCache.get(key); wire(); return; }
+  box.innerHTML = head + `<div class="muted">Looking it up…</div>`; wire();
+  try {
+    const context = M.engine.turns.slice(-12).map((x) => `${x.who}: ${x.text}`).join("\n");
+    const r = await api("/api/explain", { sessionId: M.sessionId, brief: M.brief, term, kind, context });
+    const body = `${r.what ? `<div>${esc(r.what)}</div>` : ""}${r.why ? `<div class="muted">${esc(r.why)}</div>` : ""}`
+      + (r.ask ? `<div class="x-ask"><span class="eyebrow">You could ask</span><div>${esc(r.ask)}</div></div>` : "")
+      + (r.sources && r.sources.length ? `<div class="x-src">From the web: ${r.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join("")}</div>` : "")
+      + (r.docs && r.docs.length ? `<div class="x-src">From: ${r.docs.map((d) => esc(d)).join(", ")}</div>` : "");
+    M.explainCache.set(key, body);
+    if (!box.hidden && box.querySelector("strong") && box.querySelector("strong").textContent === term) { box.innerHTML = head + body; wire(); }
+  } catch (e) {
+    box.innerHTML = head + `<div class="muted">${esc(e.message || "Couldn't look that up just now.")}</div>`; wire();
   }
 }
 
@@ -419,6 +488,7 @@ async function writeDebrief() {
     const res = await fetch("/api/debrief", {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
       body: JSON.stringify({ brief: M.brief, transcript: M.engine.plainTranscript(), cards: M.engine.cards.map((c) => `${mmss(c.t)} ${c.text}`),
+        summary: M.summary ? M.summary.points : undefined,
         // Client edition: the server saves the meeting for management once the debrief is written (only the first time).
         save: account.edition === "client" && !M.saved, title: $("#meetingTitle").value.trim() })
     });

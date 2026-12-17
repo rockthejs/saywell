@@ -99,3 +99,23 @@ test("feedback toggles and counts", () => {
   e.feedback(c.id, "down"); assert.deepEqual(e.fb, { up: 0, down: 0 });
   assert.equal(mmss(75), "01:15");
 });
+
+test("run-on speech: questions are trimmed to the question, and long silences ask for a way back in", async () => {
+  const { trimQuestion, AdvisorEngine } = await import("../public/js/engine.js");
+  const runOn = "Was it the experience with refrigerators that led you to this idea yeah for this app specifically yeah for sure just the whole reselling idea because I loved the idea of reselling but how much did the app cost you to build?";
+  assert.equal(trimQuestion(runOn), "How much did the app cost you to build?");
+  assert.equal(trimQuestion("What does it cost?"), "What does it cost?");
+  assert.ok(trimQuestion("a ".repeat(40) + "end?").startsWith("…"));
+
+  const e = new AdvisorEngine({ sensitivity: "chatty", audience: "mixed", mode: "call" });
+  let hinted = null;
+  for (let t = 0; t < 200; t += 30) {
+    const r = e.addTurn({ side: "them", who: "Them", text: "We talked about growth and the local news segment and the creator deal for a while now.", start: t, end: t + 25 });
+    if (r.askLLM) e.markLLM(t + 25);
+    if (r.hint) { hinted = { at: t + 25, ...r.hint }; break; }
+  }
+  assert.ok(hinted && hinted.quiet >= 90, "after 90s of silence on Chatty, the AI is asked for a way back in");
+  e.addTurn({ side: "us", who: "John", text: "Right, so how did you get on the news?", start: 220, end: 224 });
+  const r = e.addTurn({ side: "them", who: "Them", text: "We emailed every producer with a short pitch and a demo video, that is all it took.", start: 230, end: 250 });
+  assert.ok(!r.hint, "no nudge right after speaking");
+});

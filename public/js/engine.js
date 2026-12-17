@@ -4,10 +4,21 @@
 // should show and when it's worth asking the AI for a content card.
 
 export const SENSITIVITY = {
-  quiet:    { gap: 90, llmGap: 120, conf: 0.8 },
-  balanced: { gap: 40, llmGap: 55,  conf: 0.65 },
-  chatty:   { gap: 18, llmGap: 25,  conf: 0.5 }
+  quiet:    { gap: 90, llmGap: 120, conf: 0.8,  quietGap: 300 },
+  balanced: { gap: 40, llmGap: 55,  conf: 0.65, quietGap: 180 },
+  chatty:   { gap: 18, llmGap: 25,  conf: 0.5,  quietGap: 90 }
 };
+
+const Q_START = /^(what|how|when|where|why|who|which|can|could|would|will|do|does|did|is|are|was|were|should|have|has)$/i;
+/** Speech without punctuation can turn a whole paragraph into one "question". Keep just the question part. */
+export function trimQuestion(q, max = 25) {
+  const w = String(q || "").trim().split(/\s+/).filter(Boolean);
+  if (w.length <= max) return w.join(" ");
+  for (let j = Math.max(0, w.length - max); j < w.length - 2; j++) {
+    if (Q_START.test(w[j].replace(/[^a-z']/gi, ""))) { const out = w.slice(j).join(" "); return out[0].toUpperCase() + out.slice(1); }
+  }
+  return "…" + w.slice(-max).join(" ");
+}
 
 export const KINDS = { ask: "Ask", add: "Add", answer: "Answer", clarify: "Clarify", pace: "Pace", close: "Close" };
 
@@ -62,6 +73,7 @@ export class AdvisorEngine {
     this.lastCardT = -1e9;
     this.lastLLM = -1e9;
     this.lastShareNudge = -1e9;
+    this.lastQuietAsk = -1e9;
     this.runStart = null;
     this.runFlagged = null;
     this.lastActivity = { us: -1e9, them: -1e9 };
@@ -145,7 +157,7 @@ export class AdvisorEngine {
     } else if (t.side === "them") {
       const qs = text.match(/[^.?!]*\?/g);
       if (qs) for (const raw of qs) {
-        const q = raw.trim();
+        const q = trimQuestion(raw.trim());
         if (words(q).length < 2) continue;
         const g = Q_GROUPS.findIndex((x) => x.q.test(q));
         const same = g >= 0 && this.open.find((o) => !o.done && o.g === g);
@@ -157,6 +169,13 @@ export class AdvisorEngine {
       }
       const worth = /\?/.test(text) || t.w >= 12 || /\.\.\.$/.test(text);
       out.askLLM = worth && !out.cards.length && this.llmReady(now);
+      // "You've gone quiet": they've been talking a while and we haven't, so ask the AI for a way back in.
+      const quietFor = now - Math.max(this.lastActivity.us, this.firstThem ?? now);
+      if (out.askLLM && this.rules && quietFor >= this.cfg.quietGap && now - this.lastQuietAsk >= this.cfg.quietGap) {
+        out.hint = { quiet: Math.round(quietFor) };
+        this.lastQuietAsk = now;
+      }
+      if (this.firstThem === undefined) this.firstThem = t.start;
     } else {
       // in the room: we can't tell sides apart, so the AI does the listening
       out.askLLM = t.w >= 8 && this.llmReady(now);
