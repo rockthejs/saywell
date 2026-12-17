@@ -19,7 +19,7 @@ export async function getMic() {
 /** Ask the user to share the meeting tab with its audio. Must be called straight from a click. */
 export async function getMeetingTab() {
   const ms = await navigator.mediaDevices.getDisplayMedia({
-    video: true,
+    video: { displaySurface: "browser" },   // opens Chrome's picker on the "Chrome Tab" list
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     preferCurrentTab: false, selfBrowserSurface: "exclude", surfaceSwitching: "include", systemAudio: "include"
   });

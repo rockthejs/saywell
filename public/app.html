@@ -91,6 +91,22 @@
               </div></div>
             <label class="check"><input type="checkbox" id="consent"> I've told everyone in the meeting that an AI assistant is listening.</label>
             <div><button class="btn red" type="button" id="startBtn">Start meeting</button></div>
+            <div class="share-guide" id="shareGuide" hidden>
+              <strong>Next, Chrome asks what Saywell can listen to.</strong>
+              <div class="picker" aria-hidden="true">
+                <div class="picker-title">Choose what to share</div>
+                <div class="picker-tabs"><span class="on">Chrome Tab<b>1</b></span><span>Window</span><span>Entire Screen</span></div>
+                <div class="picker-list"><span class="on">Your meeting tab (Meet, Teams, Zoom or YouTube)<b>2</b></span><span>Another tab</span></div>
+                <div class="picker-foot"><span class="toggle on">Also share tab audio<b>3</b></span><span class="pk-share">Share</span></div>
+              </div>
+              <ol>
+                <li>Click <strong>Chrome Tab</strong> at the top (we pick it for you).</li>
+                <li>Click the tab your meeting or video is playing in.</li>
+                <li>Make sure <strong>Also share tab audio</strong> is on, then click <strong>Share</strong>.</li>
+              </ol>
+              <div class="row-btns"><button class="btn red" type="button" id="shareGo">Choose the tab</button><button class="btn ghost" type="button" id="shareBack">Back</button></div>
+              <label class="check"><input type="checkbox" id="shareSkip"> I know how this works, skip this next time</label>
+            </div>
             <div class="msg err" id="startMsg" role="alert"></div>
             <p class="note" id="liveUsage"></p>
           </div>

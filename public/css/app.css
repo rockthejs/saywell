@@ -159,3 +159,19 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
   .bar { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .hud.fresh, .rec i, .mic.live::before { animation: none; } }
+
+/* Tab-sharing guide shown before Chrome's picker */
+.share-guide { border: 1px solid var(--rule); border-radius: 14px; padding: 16px; display: grid; gap: 12px; background: var(--sheet); }
+.share-guide ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.share-guide .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.picker { border: 1px solid var(--rule); border-radius: 10px; padding: 12px; font-size: 13px; display: grid; gap: 10px; background: var(--paper); }
+.picker-title { font-weight: 600; }
+.picker-tabs, .picker-foot { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; color: var(--muted); }
+.picker-list { display: grid; gap: 6px; color: var(--muted); }
+.picker-list span { border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; }
+.picker .on { color: var(--ink); font-weight: 600; position: relative; }
+.picker-tabs .on { border-bottom: 2px solid var(--insert); padding-bottom: 2px; }
+.picker-list .on { border-color: var(--insert); background: var(--insert-wash); }
+.picker .toggle::before { content: ""; display: inline-block; width: 26px; height: 14px; border-radius: 8px; background: var(--insert); margin-right: 6px; vertical-align: -2px; }
+.picker .pk-share { margin-left: auto; background: var(--insert); color: var(--paper); border-radius: 999px; padding: 4px 12px; font-weight: 600; }
+.picker b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--strike); color: #fff; font: 700 11px/1 var(--font-body); margin-left: 6px; vertical-align: 1px; }

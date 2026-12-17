@@ -134,6 +134,8 @@ export function initLive(me) {
   $("#speechLang").addEventListener("change", refreshSpeechStatus);
   refreshSpeechStatus();
   $("#startBtn").addEventListener("click", start);
+  $("#shareGo").addEventListener("click", () => { if ($("#shareSkip").checked) store.set("skipShareGuide", true); start({ guided: true }); });
+  $("#shareBack").addEventListener("click", () => { $("#shareGuide").hidden = true; $("#startBtn").hidden = false; $("#startBtn").focus(); });
   $("#endBtn").addEventListener("click", () => end());
   $("#popBtn").addEventListener("click", popOut);
   $("#newMeeting").addEventListener("click", reset);
@@ -168,10 +170,17 @@ const show = (state) => {
 };
 
 /* ---------- start ---------- */
-async function start() {
+async function start(opts = {}) {
   const msg = $("#startMsg"); msg.textContent = "";
   if (!$("#consent").checked) { msg.textContent = "Tick the box to confirm everyone knows an AI assistant is listening."; return; }
   const m = mode();
+  // Chrome's share picker comes as a surprise, so show what it looks like first (until the person says they know).
+  if (m === "call" && !opts.guided && !store.get("skipShareGuide", false)) {
+    $("#shareGuide").hidden = false; $("#startBtn").hidden = true;
+    $("#shareGo").focus();
+    return;
+  }
+  $("#shareGuide").hidden = true; $("#startBtn").hidden = false;
   let tab = null, mic = null;
   $("#startBtn").disabled = true;
   try {
