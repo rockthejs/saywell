@@ -215,3 +215,13 @@ test("AI token counts are recorded per job for the cost page, with no content", 
   assert.ok(rows.find((r) => r.job === "debrief-notes"), "long-meeting notes are counted");
   assert.ok(!JSON.stringify(db.raw.prepare("SELECT * FROM ai_usage").all()).includes("NIGHTJAR"));
 });
+
+test("legal pages are published and linked for Paddle's domain review", async () => {
+  for (const [path, must] of [["/terms", /Paddle\.com is the Merchant of Record for all our orders/], ["/refunds", /30 days[\s\S]*paddle\.net/], ["/privacy", /05786594[\s\S]*Poland Street[\s\S]*Paddle/]]) {
+    const r = await fetch(base + path);
+    assert.equal(r.status, 200, path);
+    assert.match(await r.text(), must, path);
+  }
+  const home = await (await fetch(base + "/")).text();
+  for (const link of ['href="/terms"', 'href="/privacy"', 'href="/refunds"']) assert.ok(home.includes(link), link);
+});

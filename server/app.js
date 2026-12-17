@@ -375,7 +375,8 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
   };
 
   async function serveStatic(req, res, pathname) {
-    let rel = pathname === "/" ? (client ? "/client.html" : "/index.html") : pathname === "/app" ? "/app.html" : pathname;
+    let rel = pathname === "/" ? (client ? "/client.html" : "/index.html") : pathname === "/app" ? "/app.html"
+      : ["/terms", "/privacy", "/refunds"].includes(pathname) ? pathname + ".html" : pathname;
     const file = normalize(join(PUBLIC, rel));
     if (!file.startsWith(PUBLIC)) throw new HttpError(404, "Not found.");
     let st;
