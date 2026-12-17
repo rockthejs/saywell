@@ -4,9 +4,9 @@ COPY package.json ./
 COPY server ./server
 COPY public ./public
 ENV NODE_ENV=production
-# Mount a persistent volume here so accounts survive deploys
+# Accounts live in /app/data. Mount a persistent volume there (a Railway volume,
+# or `docker run -v saywell-data:/app/data`) so they survive deploys.
 RUN mkdir -p /app/data && chown -R node:node /app/data
-VOLUME ["/app/data"]
 EXPOSE 8787
 USER node
 CMD ["node", "--disable-warning=ExperimentalWarning", "server/index.js"]
