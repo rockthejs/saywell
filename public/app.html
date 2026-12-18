@@ -33,19 +33,43 @@
     <ol class="steps" id="steps" hidden><li data-s="setup"><i>1</i><span>Prepare</span></li><li data-s="live"><i>2</i><span>Live</span></li><li data-s="done"><i>3</i><span>Debrief</span></li></ol>
     <section id="live-setup">
       <div id="homePick">
-        <div style="margin:8px 0 22px">
-          <span class="eyebrow">Saywell</span>
-          <h1 style="font-size:clamp(34px,4.6vw,54px);margin-top:10px">What's coming up?</h1>
-          <p class="muted" style="max-width:640px;margin:8px 0 0">Pick one. Saywell helps you prepare, stays with you while it happens, and tells you how it went.</p>
+        <div class="home-hero">
+          <span class="eyebrow">Before · During · After</span>
+          <h1>What's <span class="strike">worrying you</span> coming up?</h1>
+          <p class="lede">Pick one. Saywell helps you prepare, stays with you while it happens, and tells you how it went.</p>
         </div>
         <div class="tiles" id="tiles">
-          <button type="button" class="tile" data-c="meeting"><span class="t-icon">💼</span><b>Meeting</b><span>Calls, pitches and catch-ups</span></button>
-          <button type="button" class="tile" data-c="interview"><span class="t-icon">🎯</span><b>Job interview</b><span>The questions you'll get, answered from your CV</span></button>
-          <button type="button" class="tile pro-mode" data-c="tricky"><span class="t-icon">🧭</span><b>Tricky talk <span class="pro-tag">Pro</span></b><span>A pay rise, hard feedback, a dispute</span></button>
-          <button type="button" class="tile pro-mode" data-c="dating"><span class="t-icon">💬</span><b>Dating <span class="pro-tag">Pro</span></b><span>Replies, chat temperature and your texting score</span></button>
-          <button type="button" class="tile" data-c="listen"><span class="t-icon">🎧</span><b>Listen and learn</b><span>Podcasts, talks and lectures</span></button>
+          <button type="button" class="tile" data-c="meeting">
+            <span class="t-top"><span class="t-icon">💼</span><b>Meeting</b></span>
+            <span class="redline"><del>Let me get back to you on pricing.</del><ins>It's £18k fixed. You only pay the second half if we hit the target.</ins></span>
+            <span class="t-sub">Calls, pitches and catch-ups. Live cards over your call.</span>
+          </button>
+          <button type="button" class="tile" data-c="interview">
+            <span class="t-top"><span class="t-icon">🎯</span><b>Job interview</b></span>
+            <span class="redline"><del>Um, I'm a real team player.</del><ins>I got 40 people using a new system in three weeks.</ins></span>
+            <span class="t-sub">The questions you'll get, answered from your CV, plus the company's latest news.</span>
+          </button>
+          <button type="button" class="tile pro-mode" data-c="tricky">
+            <span class="t-top"><span class="t-icon">🧭</span><b>Tricky talk <span class="pro-tag">Pro</span></b></span>
+            <span class="redline"><del>Sorry, it's probably nothing, but…</del><ins>I'd like to talk about my pay. I've led the team since March.</ins></span>
+            <span class="t-sub">A pay rise, hard feedback, a dispute. Your opening, their pushback, your limits.</span>
+          </button>
+          <button type="button" class="tile pro-mode" data-c="dating">
+            <span class="t-top"><span class="t-icon">💬</span><b>Dating <span class="pro-tag">Pro</span></b></span>
+            <span class="redline"><del>hey</del><ins>Okay, I have to ask. What did the geese do to you?</ins></span>
+            <span class="t-sub">Replies that sound like you, chat temperature and your texting score.</span>
+          </button>
+          <button type="button" class="tile" data-c="listen">
+            <span class="t-top"><span class="t-icon">🎧</span><b>Listen and learn</b></span>
+            <span class="redline"><del>Wait, who's that again?</del><ins>Tap any name for who they are and a question worth asking.</ins></span>
+            <span class="t-sub">Podcasts, talks and lectures, with the key ideas written up after.</span>
+          </button>
+          <a class="tile quiet" href="#dictate">
+            <span class="t-top"><span class="t-icon">✍️</span><b>Dictate</b></span>
+            <span class="redline"><del>so basically what I'm trying to say is, um</del><ins>Here's the plan in three points.</ins></span>
+            <span class="t-sub">Writing, not talking? Say it messy, copy it clean.</span>
+          </a>
         </div>
-        <p class="note" style="margin:18px 0 0">Writing rather than talking? <a href="#dictate">Dictate it</a>: say it messy, copy it clean.</p>
         <section class="history" id="history" hidden>
           <div class="hist-head"><h3>Your conversations</h3><span class="note" style="margin:0">Kept in this browser only. Nothing here is on our servers.</span></div>
           <ul class="hist-list" id="histList"></ul>
