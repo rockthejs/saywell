@@ -5,6 +5,7 @@ import { AdvisorEngine, KINDS, mmss } from "./engine.js";
 import { audioContext, getMic, getMeetingTab, SpeechStream, startHeartbeat } from "./capture.js";
 import { LocalSpeechStream, localAvailability, ensureLocal } from "./local-speech.js";
 import { upsertBrief, briefToFile, briefFromFile, briefName, fileNameFor } from "./briefs.js";
+import { readContextFile, splitFiles, ACCEPT } from "./files.js";
 
 let account = null;
 let sens = "balanced";
@@ -52,25 +53,133 @@ function fillBrief(b) {
   $("#ourSide").value = b.ourSide || ""; $("#theirSide").value = b.theirSide || "";
   if ($("#rememberBrief").checked) store.set("brief", brief());
 }
-/* ---------- paste anything: Saywell fills in the brief ---------- */
+/* ---------- start from anything: pasted text and files fill in the brief ---------- */
+const ctxFiles = { afFiles: [], advertFiles: [], cvFiles: [] };
+const listFor = (key) => $("#" + key.replace("Files", "FileList"));
+const usable = (key) => ctxFiles[key].filter((f) => !f.error);
+
+function drawChips(key) {
+  listFor(key).innerHTML = ctxFiles[key].map((f, i) => `<li class="${f.error ? "bad" : ""}" title="${esc(f.error || f.name)}">${esc(f.error ? f.error : f.name)}<button type="button" data-key="${key}" data-i="${i}" aria-label="Remove ${esc(f.name)}">×</button></li>`).join("");
+  $$("button[data-i]", listFor(key)).forEach((b) => b.addEventListener("click", () => {
+    ctxFiles[key].splice(Number(b.dataset.i), 1); drawChips(key); if (key === "cvFiles") rememberCv();
+  }));
+}
+async function addFiles(key, files) {
+  for (const file of [...files].slice(0, 6)) {
+    try { ctxFiles[key].push(await readContextFile(file)); }
+    catch (e) { ctxFiles[key].push({ name: file.name, error: e.message }); }
+  }
+  drawChips(key);
+  if (key === "cvFiles") rememberCv();
+}
+function wireDrops() {
+  for (const key of Object.keys(ctxFiles)) {
+    const input = $("#" + key);
+    input.accept = ACCEPT;
+    input.addEventListener("change", () => { addFiles(key, input.files); input.value = ""; });
+  }
+  $$("[data-pick]").forEach((b) => b.addEventListener("click", () => $("#" + b.dataset.pick).click()));
+  $$(".drop").forEach((zone) => {
+    const key = zone.querySelector('input[type="file"]').id;
+    zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
+    zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+    zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("over"); if (e.dataTransfer.files.length) addFiles(key, e.dataTransfer.files); });
+  });
+}
+function setAfMode(m) {
+  $$("#afMode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
+  $("#afMeeting").hidden = m !== "meeting"; $("#afInterview").hidden = m !== "interview";
+  store.set("afMode", m);
+}
+function flashBrief() {
+  ["#goal", "#notes", "#ourSide", "#theirSide"].forEach((sel) => { const el = $(sel); el.classList.remove("just-filled"); void el.offsetWidth; el.classList.add("just-filled"); });
+}
+
 let briefBefore = null;
 async function autoBrief() {
   const pasted = $("#briefPaste").value.trim(), note = $("#briefFillNote"), btn = $("#briefFill");
-  if (!pasted) { note.textContent = "Paste something first: an invite, an email or a description."; $("#briefPaste").focus(); return; }
-  if (/^https?:\/\/\S+$/.test(pasted)) { note.textContent = "Saywell can't open links yet. Copy the text from that page and paste it here."; return; }
-  btn.disabled = true; btn.textContent = "Filling in…"; note.textContent = "Reading what you pasted…";
+  const files = usable("afFiles");
+  if (!pasted && !files.length) { note.textContent = "Paste something or add a file first: an invite, an email or a description."; $("#briefPaste").focus(); return; }
+  if (!files.length && /^https?:\/\/\S+$/.test(pasted)) { note.textContent = "Saywell can't open links yet. Copy the text from that page and paste it here."; return; }
+  btn.disabled = true; btn.textContent = "Filling in…"; note.textContent = files.length ? `Reading ${files.length === 1 ? "your file" : files.length + " files"}…` : "Reading what you pasted…";
   try {
     const before = brief();
-    const { brief: b } = await api("/api/brief", { pasted, current: before });
+    const { brief: b } = await api("/api/brief", { pasted, current: before, ...splitFiles(files) });
     briefBefore = before;
-    fillBrief(b);
-    ["#goal", "#notes", "#ourSide", "#theirSide"].forEach((sel) => { const el = $(sel); el.classList.remove("just-filled"); void el.offsetWidth; el.classList.add("just-filled"); });
+    fillBrief(b); flashBrief();
     $("#briefUndo").hidden = false;
     note.textContent = "Done. Check the brief below, then start.";
     $("#goal").scrollIntoView({ behavior: "smooth", block: "center" });
   } catch (e) {
     note.textContent = e.message || "Couldn't fill in the brief. Try again.";
   } finally { btn.disabled = false; btn.textContent = "Fill in the brief"; }
+}
+
+/* ---------- job interview prep ---------- */
+function rememberCv() {
+  if (!$("#rememberCv").checked) { store.del("cv"); return; }
+  const saved = { text: $("#prepCv").value, files: usable("cvFiles") };
+  // Browsers keep about 5 MB per site, so a big PDF is too much to remember.
+  if (JSON.stringify(saved).length > 3000000) {
+    store.set("cv", { text: saved.text, files: saved.files.filter((f) => f.kind === "text") });
+    toast("Your CV file is too big to remember here, so only the text is kept.");
+  } else store.set("cv", saved);
+}
+function restoreCv() {
+  const saved = store.get("cv", null);
+  if (!saved) return;
+  $("#rememberCv").checked = true;
+  $("#prepCv").value = saved.text || "";
+  ctxFiles.cvFiles = Array.isArray(saved.files) ? saved.files : [];
+  drawChips("cvFiles");
+}
+
+let prepBefore = null, lastPrep = null;
+async function prepInterview() {
+  const note = $("#prepNote"), btn = $("#prepBtn");
+  const company = $("#prepCompany").value.trim();
+  const advert = $("#prepAdvert").value.trim(), cv = $("#prepCv").value.trim();
+  const a = splitFiles(usable("advertFiles")), c = splitFiles(usable("cvFiles"));
+  if (!advert && !a.docs.length && !a.pdfs.length) { note.textContent = "Add the job advert first: paste it or add the file."; $("#prepAdvert").focus(); return; }
+  if (!cv && !c.docs.length && !c.pdfs.length) { note.textContent = "Add your CV: paste it or add the file."; $("#prepCv").focus(); return; }
+  btn.disabled = true; btn.textContent = "Preparing…";
+  const steps = [company ? `Searching for the latest news about ${company}…` : "Reading the advert…", "Matching your CV to the role…", "Working out the questions they'll ask…", "Writing your answers…"];
+  let k = 0; note.textContent = steps[0];
+  const tick = setInterval(() => { k = Math.min(k + 1, steps.length - 1); note.textContent = steps[k]; }, 7000);
+  try {
+    const before = brief();
+    const r = await api("/api/prep", {
+      company, advert, cv, advertDocs: a.docs, cvDocs: c.docs,
+      pdfs: [...a.pdfs.map((p) => ({ ...p, name: `Job advert - ${p.name}` })), ...c.pdfs.map((p) => ({ ...p, name: `CV - ${p.name}` }))]
+    });
+    prepBefore = before; lastPrep = { ...r, company };
+    fillBrief(r.brief); flashBrief();
+    renderPrep(lastPrep);
+    $("#prepUndo").hidden = false;
+    note.textContent = company && !r.searched ? "Done, but the news search didn't work this time. Check the brief below." : "Done. Your prep is below, and the brief is filled in.";
+    $("#prepSheet").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) {
+    note.textContent = e.message || "Couldn't prepare that. Try again.";
+  } finally { clearInterval(tick); btn.disabled = false; btn.textContent = "Prepare me"; }
+}
+
+function renderPrep(r) {
+  const qs = (r.questions || []).map((q, i) => `<div class="prep-q"><b>${i + 1}. ${esc(q.q)}</b>${q.why ? `<span class="why">${esc(q.why)}</span>` : ""}
+    ${q.story ? `<span class="story"><strong>Use:</strong> ${esc(q.story)}</span>` : ""}${q.points.length ? `<ol>${q.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>` : ""}</div>`).join("");
+  const news = (r.news || []).map((n) => `<div><div>${n.date ? `<strong>${esc(n.date)}</strong> ` : ""}${esc(n.item)}</div>${n.use ? `<div class="use">${esc(n.use)}</div>` : ""}</div>`).join("");
+  const src = (r.sources || []).length ? `<div class="prep-src">From the web: ${r.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join("")}</div>` : "";
+  $("#prepBody").innerHTML =
+    (qs ? `<h4>Questions they'll probably ask</h4>${qs}` : "")
+    + (news ? `<h4>Latest on ${esc(r.company || "the company")}</h4><div class="prep-news">${news}</div>${src}` : "")
+    + ((r.askThem || []).length ? `<h4>Questions to ask them</h4><ol>${r.askThem.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : "");
+  $("#prepSheet").hidden = false; $("#prepSheet").open = true;
+}
+function prepText(r) {
+  const out = [`Interview prep${r.company ? `: ${r.company}` : ""}`, "", "Questions they'll probably ask"];
+  (r.questions || []).forEach((q, i) => { out.push(`${i + 1}. ${q.q}`); if (q.story) out.push(`   Use: ${q.story}`); q.points.forEach((p, j) => out.push(`   ${j + 1}) ${p}`)); });
+  if ((r.news || []).length) { out.push("", `Latest on ${r.company || "the company"}`); r.news.forEach((n) => out.push(`- ${n.date ? n.date + ": " : ""}${n.item}${n.use ? ` (${n.use})` : ""}`)); (r.sources || []).forEach((s) => out.push(`  ${s.title}: ${s.url}`)); }
+  if ((r.askThem || []).length) { out.push("", "Questions to ask them"); r.askThem.forEach((x) => out.push(`- ${x}`)); }
+  return out.join("\n");
 }
 
 function drawBriefList(selected = "") {
@@ -128,6 +237,17 @@ export function initLive(me) {
     $("#ourSide").value = saved.ourSide || ""; $("#theirSide").value = saved.theirSide || ""; $("#rememberBrief").checked = true;
   }
   $("#briefFill").addEventListener("click", autoBrief);
+  wireDrops(); restoreCv();
+  setAfMode(store.get("afMode", "meeting"));
+  $$("#afMode button").forEach((b) => b.addEventListener("click", () => setAfMode(b.dataset.m)));
+  $("#prepBtn").addEventListener("click", prepInterview);
+  $("#prepUndo").addEventListener("click", () => {
+    if (prepBefore) fillBrief(prepBefore);
+    prepBefore = null; $("#prepUndo").hidden = true; $("#prepNote").textContent = "Put the brief back as it was. Your prep is still below.";
+  });
+  $("#prepCopy").addEventListener("click", (e) => { e.preventDefault(); if (lastPrep) copyText(prepText(lastPrep)); });
+  $("#rememberCv").addEventListener("change", rememberCv);
+  $("#prepCv").addEventListener("input", () => { if ($("#rememberCv").checked) rememberCv(); });
   $("#briefUndo").addEventListener("click", () => {
     if (briefBefore) fillBrief(briefBefore);
     briefBefore = null; $("#briefUndo").hidden = true; $("#briefFillNote").textContent = "Put back what was there before.";

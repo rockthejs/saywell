@@ -187,3 +187,31 @@ CURRENT their side: ${clip(current && current.theirSide, 300) || "(empty)"}
 ` : ""}PASTED:
 ${clip(pasted, 20000)}`;
 }
+
+// Job interview prep: job advert + CV (+ recent company news) into a brief and a prep sheet.
+export const PREP_SYSTEM = `You help someone prepare for a job interview. You get the job advert, their CV and any other documents they added, and sometimes recent news about the company from a web search.
+Reply with JSON only:
+{"brief": {"goal": "...", "audience": "non-technical" | "mixed" | "technical", "notes": "...", "ourSide": "...", "theirSide": "..."},
+ "questions": [{"q": "...", "why": "...", "story": "...", "points": ["...", "...", "..."]}],
+ "news": [{"item": "...", "date": "...", "use": "..."}],
+ "askThem": ["..."]}
+brief.goal: what they want from the interview, in their voice, naming the role and company.
+brief.audience: who is likely interviewing, from the advert.
+brief.notes: facts a live adviser can use during the interview, as short lines starting "- ": the role and its key requirements; their strongest matching experience with numbers from the CV; the likely questions, each with the CV story to use; the most useful company news with dates. Under 600 words.
+brief.ourSide: their first name if the CV gives it, otherwise "You". brief.theirSide: the interviewers if named, otherwise "Interviewer (Company)".
+questions: the 6 to 8 questions they're most likely to be asked for this role, hardest first. story: the specific experience from their CV to answer with. points: three short points in the order they'd say them, with real numbers from the CV. why: one line on why an interviewer would ask it.
+news: up to 4 items from the web findings only, with dates if given, and how to use each in the interview. Empty if there are no web findings.
+askThem: 3 sharp questions they could ask the interviewers, using the news or the advert.
+Use only facts from the documents and web findings. If the CV doesn't cover something the role needs, say so in that question's story and suggest an honest angle. Never invent employers, numbers or achievements.
+British English. No em dashes. No markdown.`;
+
+export function prepUser({ advert, cv, extra, company, web }) {
+  return `Company: ${clip(company, 120) || "not given"}
+${web && web.text ? `Recent news from a web search:\n${clip(web.text, 2500)}\n` : "No web findings.\n"}
+JOB ADVERT:
+${clip(advert, 15000) || "(in an attached file)"}
+
+THEIR CV:
+${clip(cv, 15000) || "(in an attached file)"}
+${extra ? `\nOTHER DOCUMENTS:\n${clip(extra, 15000)}` : ""}`;
+}

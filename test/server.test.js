@@ -26,6 +26,7 @@ async function fakeFetch(url, init = {}) {
       } });
       return new Response(stream, { status: 200 });
     }
+    if (/prepare for a job interview/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ brief: { goal: "Get the Solutions Architect job at Acme.", audience: "technical", notes: "- Role: Solutions Architect", ourSide: "John", theirSide: "Interviewer (Acme)" }, questions: [{ q: "Tell me about a hard deployment.", why: "Core of the role.", story: "Rendersafe local AI rollout", points: ["Air-gapped", "Two weeks", "Zero data leaves"] }], news: [], askThem: ["What does success look like in six months?"] }) }], usage: { input_tokens: 3000, output_tokens: 600 } }), { status: 200 });
     if (/prepare a brief/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: '{"goal":"Follow the Q&A and get questions to ask.","audience":"wizards","notes":"- Tim Ferriss Q&A, chapters 00:32 to 01:19:24\\n- Leopold Aschenbrenner at 02:50","ourSide":"You (listening)","theirSide":"Tim Ferriss \u2014 host"}' }], usage: { input_tokens: 700, output_tokens: 80 } }), { status: 200 });
     if (/running summary/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: '{"points":["Gibb built ResalePal for $20 and reached $8K a month.","A KSL news segment grew it 500% in two weeks."],"terms":[{"term":"ResalePal","kind":"product"},{"term":"KSL","kind":"company"},{"term":"Zebra","kind":"other"}]}' }], usage: { input_tokens: 500, output_tokens: 60 } }), { status: 200 });
     if (/explain a term/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: '{"what":"An app that prices items from a photo.","why":"It is the business being discussed.","ask":"What does each lookup cost you?"}' }], usage: { input_tokens: 400, output_tokens: 50 } }), { status: 200 });
@@ -118,6 +119,21 @@ test("live session: token, advise, debrief, and nothing logged", async () => {
   assert.equal(fill.json.brief.theirSide, "Tim Ferriss, host", "no em dashes");
   assert.equal((await api("POST", "/api/brief", { pasted: "hi" })).status, 400);
   assert.equal((await api("POST", "/api/brief", { pasted: "x".repeat(30) }, { Origin: "https://evil.example" })).status, 403);
+
+  // Interview prep: CV and advert go to the AI; without OpenRouter there's no web search.
+  const prep = await api("POST", "/api/prep", { company: "Acme", advert: "Solutions Architect at Acme. Must know local AI deployment and client workshops.", cv: "John Dang. AI Solutions Architect. Rendersafe local AI rollout, air-gapped, two weeks." });
+  assert.equal(prep.status, 200);
+  assert.equal(prep.json.brief.audience, "technical");
+  assert.equal(prep.json.questions[0].points.length, 3);
+  assert.equal(prep.json.searched, false);
+  assert.equal((await api("POST", "/api/prep", { advert: "short", cv: "short" })).status, 400);
+  // PDFs: the Anthropic route gets them as documents; junk is refused.
+  const beforePdf = calls.length;
+  const pdf = await api("POST", "/api/brief", { pasted: "", pdfs: [{ name: "invite.pdf", data: Buffer.from("%PDF-1.4 fake").toString("base64") }] });
+  assert.equal(pdf.status, 200);
+  const sentPdf = JSON.parse(calls[beforePdf].body);
+  assert.equal(sentPdf.messages[0].content[1].type, "document");
+  assert.equal((await api("POST", "/api/brief", { pdfs: [{ name: "x.pdf", data: "not base64!!" }] })).status, 400);
 
   // Running summary: terms that aren't in the points are dropped, so every highlight has something to click.
   const sum = await api("POST", "/api/summary", { sessionId: s.json.id, brief: { goal: "learn" }, previous: null, recent: "00:10 Them: Gibb built ResalePal NIGHTJAR" });
@@ -306,4 +322,42 @@ test("starred moments reach the debrief prompt", async () => {
   assert.match(u, /card on screen: Ask: how do you use it\?/);
   assert.match(DEBRIEF_SYSTEM, /Moments you saved/);
   assert.doesNotMatch(debriefUser({ brief: {}, transcript: "x", cards: [] }), /starred/);
+});
+
+test("interview prep: only the company name goes to the web search, and the news reaches the prep", async () => {
+  const { createApp } = await import("../server/app.js");
+  const { openDb } = await import("../server/db.js");
+  const bodies = [];
+  const fetchImpl = async (url, init) => {
+    const b = JSON.parse(init.body); bodies.push(b);
+    if (b.plugins && b.plugins[0].id === "web") return new Response(JSON.stringify({ choices: [{ message: { content: "Acme raised £20m in November 2026.", annotations: [{ type: "url_citation", url_citation: { url: "https://news.example/acme", title: "Acme raises" } }] } }] }), { status: 200 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ brief: { goal: "g", audience: "mixed", notes: "- n", ourSide: "John", theirSide: "Acme" }, questions: [], news: [{ item: "Raised £20m", date: "Nov 2026", use: "Ask about hiring plans" }], askThem: [] }) } }] }), { status: 200 });
+  };
+  const config = { appName: "Saywell", dev: true, baseUrl: "http://localhost:0", sessionSecret: "s", mail: { resendKey: "", from: "x" }, assembly: { key: "" },
+    ai: { live: { provider: "openrouter", model: "a/h" }, debrief: { provider: "openrouter", model: "a/s" }, providers: { openrouter: { key: "k", baseUrl: "https://openrouter.ai/api/v1", order: [] } } },
+    paddle: {}, plans: { free: { liveSessions: 3, liveSessionMinutes: 45, dictateMinutes: 60 }, pro: { liveMinutes: 1200, dictateMinutes: 1200 } } };
+  const db = openDb(":memory:");
+  const handler = createApp({ config, db, fetchImpl, log: () => {} });
+  const { createServer } = await import("node:http");
+  const srv = createServer(handler); await new Promise((r) => srv.listen(0, r));
+  const base = `http://localhost:${srv.address().port}`;
+  config.baseUrl = base;
+  const start = await fetch(base + "/api/auth/start", { method: "POST", headers: { "Content-Type": "application/json", Origin: base }, body: JSON.stringify({ email: "p@example.com" }) }).then((r) => r.json());
+  const link = new URL(start.devLink);
+  const login = await fetch(base + link.pathname + link.search, { redirect: "manual" });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const res = await fetch(base + "/api/prep", { method: "POST", headers: { "Content-Type": "application/json", Origin: base, Cookie: cookie },
+    body: JSON.stringify({ company: "Acme", advert: "Solutions Architect at Acme, SECRET-ADVERT-TEXT, local AI", cv: "John Dang SECRET-CV-TEXT built local AI for Rendersafe" }) });
+  const json = await res.json();
+  srv.closeAllConnections(); srv.close(); if (handler.close) handler.close();
+  assert.equal(res.status, 200);
+  const search = bodies.find((b) => b.plugins && b.plugins[0].id === "web");
+  assert.ok(search, "news was searched");
+  assert.ok(!JSON.stringify(search).includes("SECRET"), "no CV or advert text in the web search");
+  assert.match(search.messages[1].content, /"Acme"/);
+  const prepCall = bodies.find((b) => b.model === "a/s");
+  assert.match(prepCall.messages[1].content, /Acme raised £20m/);
+  assert.equal(json.searched, true);
+  assert.deepEqual(json.sources, [{ url: "https://news.example/acme", title: "Acme raises" }]);
+  assert.equal(json.news[0].date, "Nov 2026");
 });

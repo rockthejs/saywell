@@ -41,15 +41,51 @@
           <div class="field" id="titleField" hidden><label for="meetingTitle">Meeting name</label>
             <input type="text" id="meetingTitle" placeholder="Acme pilot pitch">
             <span class="note" style="margin:0">Saved for management with the transcript and debrief. Deleted after 12 months unless management keeps it.</span></div>
-          <div class="autofill">
-            <label for="briefPaste">Start from anything</label>
-            <textarea id="briefPaste" rows="3" placeholder="Paste a calendar invite, an email thread, someone's profile or a podcast description. Saywell fills in the brief below."></textarea>
-            <div class="autofill-row">
-              <button class="btn" type="button" id="briefFill">Fill in the brief</button>
-              <button class="btn ghost" type="button" id="briefUndo" hidden>Undo</button>
-              <span class="note" id="briefFillNote" aria-live="polite">Adverts and small print are left out. Check it before you start.</span>
+          <div class="autofill" id="autofill">
+            <div class="af-head">
+              <span class="af-title">Start from anything</span>
+              <div class="seg" id="afMode" role="group" aria-label="What are you preparing for?">
+                <button type="button" data-m="meeting" aria-pressed="true">Meeting</button>
+                <button type="button" data-m="interview" aria-pressed="false">Job interview</button>
+              </div>
+            </div>
+
+            <div id="afMeeting" class="stack" style="gap:8px">
+              <textarea id="briefPaste" rows="3" aria-label="Anything about this meeting" placeholder="Paste a calendar invite, an email thread, someone's profile or a podcast description, or add files. Saywell fills in the brief below."></textarea>
+              <div class="drop" data-drop="meeting"><input type="file" id="afFiles" multiple hidden>
+                <button class="btn ghost" type="button" data-pick="afFiles">Add files</button><span class="note">PDF, Word or text. Or drop them here.</span>
+                <ul class="file-chips" id="afFileList"></ul></div>
+              <div class="autofill-row">
+                <button class="btn" type="button" id="briefFill">Fill in the brief</button>
+                <button class="btn ghost" type="button" id="briefUndo" hidden>Undo</button>
+                <span class="note" id="briefFillNote" aria-live="polite">Adverts and small print are left out. Check it before you start.</span>
+              </div>
+            </div>
+
+            <div id="afInterview" class="stack" style="gap:10px" hidden>
+              <div class="field"><label for="prepCompany">Company</label><input type="text" id="prepCompany" placeholder="Monzo">
+                <span class="note" style="margin:0">Saywell searches the web for its latest news. Only the company name is searched.</span></div>
+              <div class="field"><label for="prepAdvert">Job advert</label>
+                <textarea id="prepAdvert" rows="3" placeholder="Paste the job advert, or add the file."></textarea>
+                <div class="drop" data-drop="advert"><input type="file" id="advertFiles" multiple hidden>
+                  <button class="btn ghost" type="button" data-pick="advertFiles">Add file</button><ul class="file-chips" id="advertFileList"></ul></div></div>
+              <div class="field"><label for="prepCv">Your CV</label>
+                <textarea id="prepCv" rows="3" placeholder="Paste your CV, or add the file. Add anything else that helps too, like a cover letter."></textarea>
+                <div class="drop" data-drop="cv"><input type="file" id="cvFiles" multiple hidden>
+                  <button class="btn ghost" type="button" data-pick="cvFiles">Add file</button><ul class="file-chips" id="cvFileList"></ul></div>
+                <label class="check"><input type="checkbox" id="rememberCv"> Remember my CV on this device</label></div>
+              <div class="autofill-row">
+                <button class="btn" type="button" id="prepBtn">Prepare me</button>
+                <button class="btn ghost" type="button" id="prepUndo" hidden>Undo</button>
+                <span class="note" id="prepNote" aria-live="polite">Takes about half a minute.</span>
+              </div>
             </div>
           </div>
+
+          <details class="prep-sheet panel" id="prepSheet" open hidden>
+            <summary><h3>Your interview prep</h3><button class="chip" type="button" id="prepCopy">Copy</button></summary>
+            <div id="prepBody"></div>
+          </details>
           <div class="field"><label for="goal">What do you want from this meeting?</label>
             <textarea id="goal" rows="2" placeholder="Agreement to take a six-week pilot to the board, with a price and start date."></textarea></div>
           <div class="field"><label for="audience">Who are you talking to?</label>

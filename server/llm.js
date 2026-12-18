@@ -65,7 +65,8 @@ async function noteMandatoryReasoning(res, provider, model) {
   return true;
 }
 
-function openaiRequest(ai, provider, model, system, user, maxTokens, stream) {
+// `user` is a string, or an array of OpenAI-style content parts (text and PDF files).
+function openaiRequest(ai, provider, model, system, user, maxTokens, stream, plugins) {
   const p = ai.providers[provider];
   const headers = { "Content-Type": "application/json" };
   if (p.key) headers.Authorization = `Bearer ${p.key}`;
@@ -75,6 +76,7 @@ function openaiRequest(ai, provider, model, system, user, maxTokens, stream) {
     stream,
     messages: [{ role: "system", content: system }, { role: "user", content: user }]
   };
+  if (plugins && plugins.length) body.plugins = plugins;
   if (provider === "openrouter") {
     if (p.referer) headers["HTTP-Referer"] = p.referer;
     if (p.title) headers["X-Title"] = p.title;
@@ -90,13 +92,19 @@ function openaiRequest(ai, provider, model, system, user, maxTokens, stream) {
   return { url: `${p.baseUrl}/chat/completions`, init: { method: "POST", headers, body: JSON.stringify(body) } };
 }
 
+function anthropicContent(user) {
+  if (!Array.isArray(user)) return user;
+  return user.map((p) => p.type === "file"
+    ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: String(p.file.file_data).replace(/^data:[^,]*,/, "") } }
+    : { type: "text", text: p.text });
+}
 function anthropicRequest(ai, model, system, user, maxTokens, stream) {
   return {
     url: ANTHROPIC_URL,
     init: {
       method: "POST",
       headers: { "x-api-key": ai.providers.anthropic.key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: maxTokens, system, stream, messages: [{ role: "user", content: user }] })
+      body: JSON.stringify({ model, max_tokens: maxTokens, system, stream, messages: [{ role: "user", content: anthropicContent(user) }] })
     }
   };
 }
@@ -111,9 +119,9 @@ function fail(res, provider) {
 // onUsage({ model, input, output, cost }) receives token counts only (cost in USD when the provider reports it).
 const usageOf = (u = {}) => ({ input: u.input_tokens ?? u.prompt_tokens ?? 0, output: u.output_tokens ?? u.completion_tokens ?? 0, cost: typeof u.cost === "number" ? u.cost : null });
 
-export async function complete({ ai, job, system, user, maxTokens = 400, fetchImpl = fetch, signal, onUsage }) {
+export async function complete({ ai, job, system, user, maxTokens = 400, fetchImpl = fetch, signal, onUsage, plugins }) {
   const { provider, model } = ai[job];
-  const build = () => provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, false) : openaiRequest(ai, provider, model, system, user, maxTokens, false);
+  const build = () => provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, false) : openaiRequest(ai, provider, model, system, user, maxTokens, false, plugins);
   let req = build();
   let res = await fetchImpl(req.url, { ...req.init, signal });
   if (!res.ok && await noteMandatoryReasoning(res, provider, model)) { req = build(); res = await fetchImpl(req.url, { ...req.init, signal }); }
@@ -185,7 +193,7 @@ export function parseJsonReply(text) {
  * Look something up on the web through OpenRouter's search plugin. Only the query is sent, never meeting text.
  * Returns { text, sources: [{ url, title }] }, or null when the live provider isn't OpenRouter.
  */
-export async function webLookup({ ai, query, fetchImpl = fetch, onUsage, maxResults = 3 }) {
+export async function webLookup({ ai, query, question, fetchImpl = fetch, onUsage, maxResults = 3, maxTokens = 350 }) {
   if (ai.live.provider !== "openrouter") return null;
   const p = ai.providers.openrouter;
   const headers = { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` };
@@ -193,10 +201,10 @@ export async function webLookup({ ai, query, fetchImpl = fetch, onUsage, maxResu
   if (p.title) headers["X-Title"] = p.title;
   const body = {
     model: ai.live.model,
-    max_tokens: 350,
+    max_tokens: maxTokens,
     messages: [
       { role: "system", content: "Answer from the web results in 3 short factual sentences, plain British English, no em dashes. If the results don't cover it, say so." },
-      { role: "user", content: `What is "${String(query).slice(0, 120)}"?` }
+      { role: "user", content: question ? String(question).slice(0, 300) : `What is "${String(query).slice(0, 120)}"?` }
     ],
     plugins: [{ id: "web", engine: "exa", max_results: maxResults }],
     provider: { zdr: true, data_collection: "deny", ...(p.order.length ? { order: p.order } : {}) }

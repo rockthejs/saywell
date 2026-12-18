@@ -8,7 +8,7 @@ import { complete, stream, notReady, parseJsonReply, webLookup } from "./llm.js"
 import { createClientEdition } from "./client.js";
 import { acceptWebSocket } from "./ws.js";
 import { attachSpeechSocket } from "./stt-server.js";
-import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser, BRIEF_SYSTEM, briefUser } from "./prompts.js";
+import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser, BRIEF_SYSTEM, briefUser, PREP_SYSTEM, prepUser } from "./prompts.js";
 
 const PUBLIC = resolve("public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -74,6 +74,31 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     for await (const c of req) { size += c.length; if (size > limit) throw new HttpError(413, "Request too large."); chunks.push(c); }
     return Buffer.concat(chunks).toString("utf8");
   }
+  // Uploaded context: text and Word files arrive as text (read in the browser); PDFs arrive as base64 and go to
+  // the model as file parts, parsed by OpenRouter's free text extractor. Nothing is stored.
+  const UPLOAD_LIMIT = 12 * 1024 * 1024;
+  const PDF_PLUGIN = [{ id: "file-parser", pdf: { engine: "pdf-text" } }];
+  function textDocs(docs) {
+    return (Array.isArray(docs) ? docs : []).slice(0, 6)
+      .map((d) => `--- ${String((d && d.name) || "file").slice(0, 80)} ---\n${String((d && d.text) || "").slice(0, 30000)}`)
+      .filter((x) => x.length > 12).join("\n\n").slice(0, 60000);
+  }
+  function pdfParts(pdfs, job) {
+    const list = Array.isArray(pdfs) ? pdfs.slice(0, 4) : [];
+    if (!list.length) return [];
+    const provider = config.ai[job] && config.ai[job].provider;
+    if (provider !== "openrouter" && provider !== "anthropic") throw new HttpError(400, "PDFs can't be read on this server yet. Save the file as Word or text, or paste the text.");
+    let total = 0;
+    return list.map((f) => {
+      const data = String((f && f.data) || "").replace(/^data:[^,]*,/, "");
+      if (!/^[A-Za-z0-9+/=]+$/.test(data)) throw new HttpError(400, "One of the files couldn't be read.");
+      total += data.length * 0.75;
+      if (total > 8 * 1024 * 1024) throw new HttpError(413, "Those files are too big together. Keep PDFs under 8 MB in total.");
+      return { type: "file", file: { filename: String((f && f.name) || "document.pdf").slice(0, 80), file_data: `data:application/pdf;base64,${data}` } };
+    });
+  }
+  const withFiles = (text, pdfs) => (pdfs.length ? [{ type: "text", text }, ...pdfs] : text);
+
   async function readJson(req, limit) {
     const raw = await readBody(req, limit);
     try { return raw ? JSON.parse(raw) : {}; } catch { throw new HttpError(400, "That request wasn't valid JSON."); }
@@ -262,17 +287,59 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     "POST /api/brief": async (req, res) => {
       checkOrigin(req);
       const user = requireUser(req);
-      const body = await readJson(req, 96 * 1024);
-      const pasted = String(body.pasted || "").trim();
-      if (pasted.length < 15) throw new HttpError(400, "Paste a bit more: an invite, an email or a description works well.");
+      const body = await readJson(req, UPLOAD_LIMIT);
+      const docs = textDocs(body.docs);
+      const pdfs = pdfParts(body.pdfs, "live");
+      const pasted = [String(body.pasted || "").trim(), docs].filter(Boolean).join("\n\n");
+      if (pasted.length < 15 && !pdfs.length) throw new HttpError(400, "Paste a bit more, or add a file: an invite, an email or a description works well.");
       if (!allow(`brief:${user.id}`, 20, 60 * 60000)) throw new HttpError(429, "That's a lot of briefs this hour. Try again later.");
       if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
-      const text = await complete({ ai: config.ai, job: "live", system: BRIEF_SYSTEM, user: briefUser({ pasted, current: body.current || {} }), maxTokens: 1600, fetchImpl, onUsage: track("brief") });
+      const prompt = briefUser({ pasted: pasted || "(see the attached files)", current: body.current || {} });
+      const text = await complete({ ai: config.ai, job: "live", system: BRIEF_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.length ? PDF_PLUGIN : undefined, maxTokens: 1600, fetchImpl, onUsage: track("brief") });
       const out = parseJsonReply(text);
       if (!out) throw new HttpError(502, "Couldn't make a brief from that. Try pasting it again.");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
       const audience = ["non-technical", "mixed", "technical"].includes(out.audience) ? out.audience : "mixed";
       send(res, 200, { brief: { goal: t(out.goal, 1000), audience, notes: t(out.notes, 8000), ourSide: t(out.ourSide, 300), theirSide: t(out.theirSide, 300) } });
+    },
+
+    "POST /api/prep": async (req, res) => {
+      checkOrigin(req);
+      const user = requireUser(req);
+      const body = await readJson(req, UPLOAD_LIMIT);
+      const advert = [String(body.advert || "").trim(), textDocs(body.advertDocs)].filter(Boolean).join("\n\n");
+      const cv = [String(body.cv || "").trim(), textDocs(body.cvDocs)].filter(Boolean).join("\n\n");
+      const extra = textDocs(body.docs);
+      const pdfs = pdfParts(body.pdfs, "debrief");
+      if (advert.length < 40 && !pdfs.length) throw new HttpError(400, "Add the job advert: paste it or add the file.");
+      if (cv.length < 40 && !pdfs.length) throw new HttpError(400, "Add your CV: paste it or add the file.");
+      if (!allow(`prep:${user.id}`, 6, 60 * 60000)) throw new HttpError(429, "That's a lot of interview prep this hour. Try again later.");
+      if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
+      const company = String(body.company || "").replace(/\s+/g, " ").trim().slice(0, 80);
+      // Only the company name goes to the web search, never the CV or the advert.
+      let web = null;
+      if (company && !client) {
+        try {
+          web = await webLookup({ ai: config.ai, fetchImpl, onUsage: track("lookup"), maxResults: 5, maxTokens: 600,
+            question: `What are the most recent news stories about the company "${company}" (results, launches, leadership, funding, layoffs, controversies)? Give a date for each. Plain sentences, no em dashes.` });
+        } catch { web = null; }
+      }
+      const prompt = prepUser({ advert, cv, extra, company, web });
+      const text = await complete({ ai: config.ai, job: "debrief", system: PREP_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.length ? PDF_PLUGIN : undefined, maxTokens: 3500, fetchImpl, onUsage: track("prep") });
+      const out = parseJsonReply(text);
+      if (!out || !out.brief) throw new HttpError(502, "Couldn't put the prep together. Try again.");
+      const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
+      const b = out.brief;
+      const audience = ["non-technical", "mixed", "technical"].includes(b.audience) ? b.audience : "mixed";
+      const questions = (Array.isArray(out.questions) ? out.questions : []).slice(0, 8).map((x) => ({
+        q: t(x && x.q, 300), why: t(x && x.why, 300), story: t(x && x.story, 400),
+        points: (Array.isArray(x && x.points) ? x.points : []).slice(0, 4).map((p) => t(p, 240)).filter(Boolean) })).filter((x) => x.q);
+      const news = (Array.isArray(out.news) ? out.news : []).slice(0, 4).map((x) => ({ item: t(x && x.item, 300), date: t(x && x.date, 40), use: t(x && x.use, 300) })).filter((x) => x.item);
+      send(res, 200, {
+        brief: { goal: t(b.goal, 1000), audience, notes: t(b.notes, 8000), ourSide: t(b.ourSide, 300), theirSide: t(b.theirSide, 300) },
+        questions, news, askThem: (Array.isArray(out.askThem) ? out.askThem : []).slice(0, 4).map((x) => t(x, 300)).filter(Boolean),
+        sources: web ? web.sources : [], searched: Boolean(web)
+      });
     },
 
     "POST /api/summary": async (req, res) => {
