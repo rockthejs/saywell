@@ -204,7 +204,38 @@ export function parseJsonReply(text) {
   const clean = String(text).replace(/<think>[\s\S]*?<\/think>/g, "");
   const m = clean.match(/\{[\s\S]*\}/);
   if (!m) return null;
-  try { return JSON.parse(m[0]); } catch { return null; }
+  try { return JSON.parse(m[0]); } catch { /* try a repair */ }
+  try { return JSON.parse(repairQuotes(m[0])); } catch { return null; }
+}
+
+/**
+ * Models sometimes put spoken words in plain double quotes inside a JSON string without escaping them,
+ * e.g. {"text":"Say: "£18k fixed."","why":"..."}. Treat a quote as the end of a string only when what
+ * follows looks like JSON structure; otherwise escape it.
+ */
+export function repairQuotes(src) {
+  let out = "", inStr = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inStr && ch === "\\") { out += ch + (src[i + 1] || ""); i++; continue; }
+    if (ch === '"') {
+      if (!inStr) { inStr = true; out += ch; continue; }
+      const rest = src.slice(i + 1).match(/^\s*(.)/);
+      const next = rest ? rest[1] : "";
+      if (next === "" || next === "," || next === "}" || next === "]" || next === ":") {
+        // A closing quote followed by a comma must be followed by another key or value.
+        if (next === ",") {
+          const after = src.slice(i + 1).match(/^\s*,\s*(.)/);
+          const tail = src.slice(i + 1).replace(/^\s*,\s*/, "");
+          if (!/^(["{\[\d-]|true\b|false\b|null\b)/.test(tail)) { out += '\\"'; continue; }
+        }
+        inStr = false; out += ch; continue;
+      }
+      out += '\\"'; continue;
+    }
+    out += ch;
+  }
+  return out;
 }
 
 /**

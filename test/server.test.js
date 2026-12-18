@@ -505,3 +505,12 @@ test("model head-to-head endpoint is hidden without its token and runs both mode
     assert.equal(j.results[0].cost, 0.0004);
   } finally { srv.closeAllConnections(); srv.close(); }
 });
+
+test("JSON replies with unescaped quotes around spoken words are repaired", async () => {
+  const { parseJsonReply } = await import("../server/llm.js");
+  const card = parseJsonReply('{"show":true,"type":"answer","text":"Give the number now: "£18k fixed."","why":"Asked twice.","source":"","confidence":0.9}');
+  assert.equal(card.text, 'Give the number now: "£18k fixed."');
+  assert.equal(card.why, "Asked twice.");
+  assert.deepEqual(parseJsonReply('{"a":"x","b":true,"c":[1,2]}'), { a: "x", b: true, c: [1, 2] });
+  assert.equal(parseJsonReply("no json here"), null);
+});
