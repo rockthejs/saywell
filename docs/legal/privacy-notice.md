@@ -21,7 +21,7 @@ We keep your email address, your plan, and how many minutes you've used. We neve
 ## Meetings and dictation
 
 - **On-device speech** (the default in Chrome and Edge): your audio and its transcript are processed by your browser and never leave your computer.
-- **High-accuracy speech:** your audio goes from your browser directly to our speech provider, AssemblyAI (EU region). It is transcribed and not retained, under their zero-retention terms.
+- **Cloud speech (only in browsers without on-device speech):** your audio goes from your browser directly to our speech provider, AssemblyAI (EU region). It is transcribed and not retained, under their zero-retention terms.
 - **Adviser cards and debriefs:** the transcript, your brief and your notes are sent through OpenRouter, with zero data retention enforced, to an AI model hosted in the EU, for example Anthropic's Claude on Google Cloud. They are processed and not retained.
 - **In your browser:** the transcript, cards and debrief exist only in your browser tab. Closing the tab deletes them. We never receive or store them.
 

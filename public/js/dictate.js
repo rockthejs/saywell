@@ -2,7 +2,7 @@
 import { api, $, esc, toast, store, copyText } from "./api.js";
 import { clean, DEFAULT_DICT, DEFAULT_SNIPS } from "./cleanup.js";
 import { audioContext, getMic, SpeechStream, startHeartbeat } from "./capture.js";
-import { LocalSpeechStream, ensureLocal } from "./local-speech.js";
+import { LocalSpeechStream, ensureLocal, localAvailability } from "./local-speech.js";
 
 let D = null, showEdits = false, account = null;
 const opts = () => ({ dict: $("#dDict").value, snips: $("#dSnips").value, fillers: true, numbers: true, caps: true });
@@ -46,6 +46,8 @@ async function toggle() {
     const session = await api("/api/sessions/start", { kind: "dictate" });
     const ctx = await audioContext();
     const useLocal = await localReady;
+    // On-device speech whenever the browser has it; the paid speech service only when it doesn't.
+    if (!useLocal && account.edition !== "client" && (await localAvailability(navigator.language && navigator.language.startsWith("en-US") ? "en-US" : "en-GB")) !== "unavailable") throw new Error("The free speech pack is still downloading. Try again in a minute.");
     if (!useLocal && !(account.speech && account.speech.cloud)) throw new Error("Dictation needs Chrome or Edge on a computer.");
     const Engine = useLocal ? LocalSpeechStream : SpeechStream;
     const stream = new Engine({

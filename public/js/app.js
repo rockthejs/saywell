@@ -7,7 +7,7 @@ import { initMeetings, showMeetings } from "./meetings.js";
 let me = null;
 const PLAN_COPY = {
   free: { name: "Free", price: "£0", per: "", bullets: ["2 live conversations a month, up to 20 minutes each", "Dating replies and your texting score, 5 a day", "1 job interview prep a month, with company news", "3 Tricky talk preps a month", "Debrief and score after every conversation", "60 minutes of dictation"] },
-  pro:  { name: "Pro", price: "£19", per: "a month", yearly: "£120", bullets: ["20 hours of live help a month", "Unlimited interview prep, Tricky talk and Dating replies", "Sharper AI for replies, plus high-accuracy speech", "20 hours of dictation", "A generous monthly AI allowance (fair use)"] }
+  pro:  { name: "Pro", price: "£19", per: "a month", yearly: "£120", bullets: ["20 hours of live help a month", "Unlimited interview prep, Tricky talk and Dating replies", "Sharper AI for Dating replies", "20 hours of dictation", "A generous monthly AI allowance (fair use)"] }
 };
 
 function route() {

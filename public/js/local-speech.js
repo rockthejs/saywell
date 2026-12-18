@@ -7,6 +7,8 @@ const withTimeout = (p, ms, fallback) => Promise.race([p, new Promise((r) => set
 
 /** "available" | "downloadable" | "downloading" | "unavailable" */
 export async function localAvailability(lang) {
+  // Brave and Opera show the speech API but switch off the on-device engine behind it, so it fails silently.
+  if (navigator.brave || /\bOPR\//.test(navigator.userAgent)) return "unavailable";
   const C = SR();
   if (!C || typeof C.available !== "function") return "unavailable";
   try { return await withTimeout(C.available({ langs: [lang], processLocally: true }), 4000, "unavailable"); }

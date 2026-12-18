@@ -328,6 +328,12 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       if (cloud && !client && config.fairUse) {
         const perHour = cloud.streams * config.fairUse.speechUsdPerHour + cloud.labelled * config.fairUse.speakerLabelsUsdPerHour;
         try { db.addUserCost(user.id, planOf(user), (perHour * elapsed) / 3600); } catch { /* never block */ }
+        // A call already under way can't run up speech costs past the allowance (plus the debrief's grace).
+        const f = fairUse(user);
+        if (!f.unlimited && (f.ratio >= 1.15 || f.freeCapHit)) {
+          db.endSession(s.id); cloudStreams.delete(s.id);
+          throw new HttpError(402, `You've used this month's fair use allowance, so this session has stopped. It resets on ${resetsOn()}.`, { fairUse: true, upgrade: f.plan === "free" });
+        }
       }
       const r = rem(user, s.kind, s.seconds + elapsed);
       if (r.left <= 0) { db.endSession(s.id); throw new HttpError(402, "You've reached your limit, so this session has stopped.", { upgrade: r.plan === "free" }); }

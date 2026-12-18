@@ -32,10 +32,10 @@ async function refreshSpeechStatus() {
   const paid = isClient || (account && account.plan !== "free");
   const cloudOk = account && account.speech && account.speech.cloud;
   const msg = {
-    available: "Free on-device speech is ready in this browser.",
+    available: "Speech is turned into text on this computer. Free and private.",
     downloadable: "This browser will download a free speech pack the first time (a one-off).",
     downloading: "The free speech pack is downloading in the background.",
-    unavailable: cloudOk ? "This browser doesn't have on-device speech, so Saywell will use cloud speech." : "This browser doesn't have on-device speech. Use Chrome or Edge on a computer."
+    unavailable: cloudOk ? "This browser can't turn speech into text itself, so Saywell uses our speech service. Audio isn't kept." : "This browser can't turn speech into text itself. Use Chrome or Edge on a computer."
   }[localState];
   $("#speechStatus").textContent = msg;
   local.disabled = localState === "unavailable";
@@ -45,6 +45,12 @@ async function refreshSpeechStatus() {
   if (isClient && !refreshSpeechStatus.done) { cloud.checked = true; refreshSpeechStatus.done = true; }
   if (local.disabled && !cloud.disabled) cloud.checked = true;
   if (cloud.disabled && !local.disabled) local.checked = true;
+  // Public app: on-device speech whenever the browser has it; our paid speech service only when it doesn't.
+  if (!isClient) {
+    $("#engineChoice").hidden = true;
+    if (localState !== "unavailable") { local.checked = true; cloud.disabled = true; }
+    else if (cloudOk) cloud.checked = true;
+  }
 }
 
 /* ---------- saved briefs (this browser only) ---------- */
@@ -714,7 +720,8 @@ async function start(opts = {}) {
     mic = await getMic();
     const session = await api("/api/sessions/start", { kind: "live" });
     const useLocal = wantLocal && (await localReady);
-    if (wantLocal && !useLocal && !(account.speech && account.speech.cloud)) throw Object.assign(new Error("Free on-device speech isn't available in this browser yet. Try Chrome or Edge, or wait for the speech pack to finish downloading."), { friendly: true });
+    // A browser with on-device speech never falls back to the paid service: wait for the speech pack instead.
+    if (wantLocal && !useLocal) throw Object.assign(new Error(account.edition === "client" ? "On-device speech isn't ready in this browser. Choose your organisation's speech server instead." : "The free speech pack is still downloading. Try again in a minute."), { friendly: true });
     await begin({ m, tab, mic, session, engineName: useLocal ? "local" : "cloud" });
   } catch (e) {
     [tab, mic].forEach((s) => s && s.getTracks().forEach((t) => t.stop()));

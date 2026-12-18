@@ -84,7 +84,7 @@ You need a valid email address. Keep access to that email secure, because sign-i
 
 ## 3. Plans, payment and renewal
 - **Free:** 2 live conversations a month of up to 20 minutes each, 1 job interview prep a month, 3 Tricky talk preps a month, 5 sets of Dating replies a day, and 60 minutes of dictation.
-- **Pro:** £19 a month, or £120 a year, for up to 20 hours of live help a month, unlimited interview prep, Tricky talk and Dating replies, high-accuracy speech and 20 hours of dictation a month, within the monthly fair use allowance described below.
+- **Pro:** £19 a month, or £120 a year, for up to 20 hours of live help a month, unlimited interview prep, Tricky talk and Dating replies, and 20 hours of dictation a month, within the monthly fair use allowance described below.
 - **Merchant of record:** Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle handles payment, invoices, sales tax and refunds, and [Paddle's buyer terms](https://www.paddle.com/legal/checkout-buyer-terms) also apply to your purchase.
 - **Billing:** paid plans are billed in advance, monthly or yearly as you choose, and renew automatically at the end of each period until you cancel. Prices include VAT or sales tax where it applies, calculated by Paddle at checkout.
 - **Cancelling:** you can cancel at any time from Account, then Manage billing and invoices, or through [paddle.net](https://paddle.net). You keep paid features until the end of the period you've paid for, and you won't be charged again.
@@ -171,7 +171,7 @@ We keep your email address, your plan and how much you've used Saywell. We never
 
 ## Meetings and dictation
 - **Speech on your device:** in Chrome and Edge, speech is usually turned into text by your own browser and never leaves your computer.
-- **Cloud speech:** if your browser can't do that, or you choose high accuracy, your audio goes from your browser to our speech provider, AssemblyAI, in the EU. It's transcribed and not kept.
+- **Cloud speech:** if your browser can't do that (for example Safari, Firefox or Brave), your audio goes from your browser to our speech provider, AssemblyAI, in the EU. It's transcribed and not kept.
 - **Cards and debriefs:** the text of the conversation, your brief and your notes are sent through OpenRouter, with zero data retention enforced, to an AI model hosted in Europe (for example Anthropic's Claude on Google Cloud or Amazon Web Services). They're processed and not kept, and not used to train models.
 - **Filling in a brief and interview prep:** text you paste and files you add (such as a job advert or your CV) go the same way to fill in your brief and write your prep. Word and text files are read in your browser; PDFs are sent to be read. None of it is kept, and a CV you ask us to remember stays in your browser, not on our servers. For interview prep, the company name you type (and nothing else) is also searched on the web through Exa for recent news.
 - **Tricky conversations and dating messages (Pro):** what you type, and any screenshots or files you add, go the same way to write your prep or suggested replies, and aren't kept. Dating screenshots usually show another person's profile and messages, so only add what you're comfortable sharing, and don't include anything they told you in confidence.

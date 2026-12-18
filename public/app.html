@@ -196,11 +196,11 @@
           <div class="panel stack">
             <div class="field"><span class="label">Where is it happening?</span>
               <div class="radio-cards">
-                <label><input type="radio" name="mode" value="call" checked><b>On a call</b><span>Google Meet, Teams or Zoom in Chrome. You'll share the meeting tab.</span></label>
+                <label><input type="radio" name="mode" value="call" checked><b>On a call</b><span>Google Meet, Teams or Zoom in your browser. You'll share the meeting tab.</span></label>
                 <label><input type="radio" name="mode" value="room"><b>In the room</b><span>Uses your mic only. Put the laptop or phone on the table.</span></label>
               </div></div>
             <div class="field"><span class="label">Speech recognition</span>
-              <div class="radio-cards">
+              <div class="radio-cards" id="engineChoice">
                 <label><input type="radio" name="engine" value="local" checked><b>On this laptop</b><span>Free and private. Audio never leaves your computer.</span></label>
                 <label><input type="radio" name="engine" value="cloud"><b>High accuracy</b><span id="cloudNote">Pro plan.</span></label>
               </div>
@@ -236,7 +236,7 @@
             <p class="note" id="liveUsage"></p>
           </div>
           <div class="panel">
-            <p class="privacy" style="margin:0"><b>Nothing from this conversation is saved on our servers.</b> With on-device speech, audio never leaves your laptop. With high accuracy, it goes straight to our speech provider and is discarded. The transcript and cards live only in this tab. Your debrief and score are kept in this browser if history is on.</p>
+            <p class="privacy" style="margin:0"><b>Nothing from this conversation is saved on our servers.</b> With on-device speech, audio never leaves your laptop. In browsers without on-device speech, it goes straight to our speech provider and is discarded. The transcript and cards live only in this tab. Your debrief and score are kept in this browser if history is on.</p>
             <p class="note" id="callTip">On a call, wear headphones so their voices don't leak into your mic.</p>
           </div>
         </div>
