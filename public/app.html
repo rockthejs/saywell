@@ -20,8 +20,7 @@
   <header class="bar">
     <a class="logo" href="/app#live"><i></i><span data-appname>Saywell</span></a>
     <nav class="tabs" aria-label="Tools">
-      <a href="#live" data-tab="live">Live</a>
-      <a href="#dictate" data-tab="dictate">Dictate</a>
+      <a href="#live" data-tab="live">Home</a>
       <a href="#meetings" data-tab="meetings" hidden>Meetings</a>
       <a href="#account" data-tab="account">Account</a>
     </nav>
@@ -46,6 +45,7 @@
           <button type="button" class="tile pro-mode" data-c="dating"><span class="t-icon">💬</span><b>Dating <span class="pro-tag">Pro</span></b><span>Replies, chat temperature and your texting score</span></button>
           <button type="button" class="tile" data-c="listen"><span class="t-icon">🎧</span><b>Listen and learn</b><span>Podcasts, talks and lectures</span></button>
         </div>
+        <p class="note" style="margin:18px 0 0">Writing rather than talking? <a href="#dictate">Dictate it</a>: say it messy, copy it clean.</p>
         <section class="history" id="history" hidden>
           <div class="hist-head"><h3>Your conversations</h3><span class="note" style="margin:0">Kept in this browser only. Nothing here is on our servers.</span></div>
           <ul class="hist-list" id="histList"></ul>
@@ -81,7 +81,7 @@
                 <button class="btn ghost" type="button" data-pick="afFiles">Add files</button><span class="note">PDF, Word or text. Or drop them here.</span>
                 <ul class="file-chips" id="afFileList"></ul></div>
               <div class="autofill-row">
-                <button class="btn" type="button" id="briefFill">Fill in the brief</button>
+                <button class="btn" type="button" id="briefFill">Prepare me</button>
                 <button class="btn ghost" type="button" id="briefUndo" hidden>Undo</button>
                 <span class="note" id="briefFillNote" aria-live="polite">Adverts and small print are left out. Check it before you start.</span>
               </div>
@@ -140,7 +140,7 @@
                   <div class="field"><label for="dtAbout">About you <span class="muted">(optional)</span></label><input type="text" id="dtAbout" placeholder="Martial arts coach, songwriter, Manchester"></div>
                 </div>
                 <div class="autofill-row">
-                  <button class="btn" type="button" id="dtBtn">Write replies</button>
+                  <button class="btn" type="button" id="dtBtn">Get replies</button>
                   <span class="note" id="dtNote" aria-live="polite">Screenshots are read and not kept.</span>
                 </div>
               </fieldset>
@@ -152,7 +152,7 @@
             <summary><h3 id="prepTitle">Your interview prep</h3><button class="chip" type="button" id="prepCopy">Copy</button></summary>
             <div id="prepBody"></div>
           </details>
-          <div class="field"><label for="goal">What do you want from this meeting?</label>
+          <div class="field"><label for="goal">What do you want from it?</label>
             <textarea id="goal" rows="2" placeholder="Agreement to take a six-week pilot to the board, with a price and start date."></textarea></div>
           <div class="field"><label for="audience">Who are you talking to?</label>
             <select id="audience">
@@ -180,7 +180,7 @@
 
         <div class="stack">
           <div class="panel stack">
-            <div class="field"><span class="label">Where is the meeting?</span>
+            <div class="field"><span class="label">Where is it happening?</span>
               <div class="radio-cards">
                 <label><input type="radio" name="mode" value="call" checked><b>On a call</b><span>Google Meet, Teams or Zoom in Chrome. You'll share the meeting tab.</span></label>
                 <label><input type="radio" name="mode" value="room"><b>In the room</b><span>Uses your mic only. Put the laptop or phone on the table.</span></label>
@@ -200,7 +200,7 @@
                 <button type="button" data-s="balanced" aria-pressed="true">Balanced</button>
                 <button type="button" data-s="chatty" aria-pressed="false">Chatty</button>
               </div></div>
-            <label class="check"><input type="checkbox" id="consent"> I've told everyone in the meeting that an AI assistant is listening.</label>
+            <label class="check"><input type="checkbox" id="consent"> <span id="consentText">Everyone taking part knows an AI assistant is listening.</span></label>
             <div><button class="btn red" type="button" id="startBtn">Start meeting</button></div>
             <div class="share-guide" id="shareGuide" hidden>
               <strong>Next, Chrome asks what Saywell can listen to.</strong>
@@ -222,7 +222,7 @@
             <p class="note" id="liveUsage"></p>
           </div>
           <div class="panel">
-            <p class="privacy" style="margin:0"><b>Nothing from this meeting is saved.</b> With on-device speech, audio never leaves your laptop. With high accuracy, it goes straight to our speech provider and is discarded. The transcript, cards and debrief live only in this tab. Copy or download what you need before you close it.</p>
+            <p class="privacy" style="margin:0"><b>Nothing from this conversation is saved on our servers.</b> With on-device speech, audio never leaves your laptop. With high accuracy, it goes straight to our speech provider and is discarded. The transcript and cards live only in this tab. Your debrief and score are kept in this browser if history is on.</p>
             <p class="note" id="callTip">On a call, wear headphones so their voices don't leak into your mic.</p>
           </div>
         </div>
@@ -287,10 +287,10 @@
           <button class="btn" type="button" id="copyDebrief">Copy debrief</button>
           <button class="btn ghost" type="button" id="dlAll">Download debrief and transcript</button>
           <button class="btn ghost" type="button" id="copyTranscript">Copy transcript</button>
-          <button class="btn ghost" type="button" id="newMeeting">New meeting</button>
+          <button class="btn ghost" type="button" id="newMeeting">Done</button>
         </div>
       </div>
-      <p class="privacy" style="margin:0 0 16px">Saywell doesn't keep this meeting. Copy or download anything you want before you start a new meeting or close this tab, because it can't be brought back.</p>
+      <p class="privacy" style="margin:0 0 16px" id="doneNotice">Saywell doesn't keep this conversation on its servers. Copy or download anything you want before you close this tab.</p>
       <div class="howyoudid" id="howYouDid" hidden></div>
       <div class="live-grid">
         <div class="panel"><div class="debrief" id="debrief"></div></div>
@@ -351,6 +351,7 @@
     <div style="margin:8px 0 22px"><span class="eyebrow">Account</span><h1 style="font-size:clamp(34px,4.6vw,54px);margin-top:10px" id="acctEmail"></h1></div>
     <div class="stack">
       <div class="panel" id="usagePanel"></div>
+      <div class="panel"><h3>Tools</h3><p class="muted" style="margin:0"><a href="#dictate">Dictate</a>: speak, and get clean text to paste anywhere. Your dictation minutes are shown above.</p></div>
       <div class="plans" id="plans"></div>
       <p class="note" id="planTerms" style="margin:0">Paid plans renew monthly until you cancel. By upgrading you agree to our <a href="/terms" target="_blank">terms</a> and <a href="/refunds" target="_blank">refund policy</a> (30-day money-back guarantee). Payments are handled by Paddle.com, our Merchant of Record. <a href="/privacy" target="_blank">Privacy</a>.</p>
       <div class="msg" id="billMsg" role="status"></div>

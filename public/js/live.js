@@ -122,7 +122,7 @@ async function autoBrief() {
     $("#goal").scrollIntoView({ behavior: "smooth", block: "center" });
   } catch (e) {
     note.textContent = e.message || "Couldn't fill in the brief. Try again.";
-  } finally { btn.disabled = false; btn.textContent = "Fill in the brief"; }
+  } finally { btn.disabled = false; btn.textContent = "Prepare me"; }
 }
 
 /* ---------- job interview prep ---------- */
@@ -243,14 +243,14 @@ async function datingReplies() {
   const f = splitFiles(usable("dtFiles"));
   if (chat.length < 10 && profile.length < 10 && !f.images.length) { note.textContent = "Paste the chat or add screenshots of it first."; $("#dtChat").focus(); return; }
   store.set("datingAbout", $("#dtAbout").value.trim());
-  btn.disabled = true; btn.textContent = "Writing…"; note.textContent = f.images.length ? "Reading your screenshots…" : "Reading the chat…";
+  btn.disabled = true; btn.textContent = "Getting replies…"; note.textContent = f.images.length ? "Reading your screenshots…" : "Reading the chat…";
   try {
     const r = await api("/api/dating", { chat, profile, about: $("#dtAbout").value.trim(), aim: $("#dtAim").value, docs: f.docs, images: f.images });
     renderDating(r);
     note.textContent = "Pick one, make it yours, and send it from the app.";
   } catch (e) {
     note.textContent = e.message || "Couldn't write replies this time. Try again.";
-  } finally { btn.disabled = false; btn.textContent = "Write new replies"; }
+  } finally { btn.disabled = false; btn.textContent = "Get new replies"; }
 }
 const TEMP = {
   "too early": { icon: "⏳", name: "Too early to tell" }, cold: { icon: "🧊", name: "Cold" }, cool: { icon: "🌥️", name: "Cool" },
@@ -420,6 +420,8 @@ export function initLive(me) {
   $("#trBtn").addEventListener("click", trickyPrep);
   $$("#tiles .tile").forEach((t) => t.addEventListener("click", () => pickConvo(t.dataset.c)));
   $("#backHome").addEventListener("click", goHome);
+  const homeTab = $('.tabs a[data-tab="live"]');
+  if (homeTab) homeTab.addEventListener("click", () => { if (!M) goHome(); else if (M.state === "done") reset(); });
   $("#histClose").addEventListener("click", () => $("#histDialog").close());
   $("#histCopy").addEventListener("click", () => { if (openHist) copyText(histText(openHist)); });
   $("#histDelete").addEventListener("click", () => {
@@ -470,7 +472,7 @@ export function initLive(me) {
     $("#titleField").hidden = false;
     $('input[name="engine"][value="cloud"]').closest("label").querySelector("b").textContent = "Office speech server";
     $(".privacy").innerHTML = "<b>This meeting will be saved for management.</b> Speech and AI run on your organisation's own server, so nothing leaves your network. The transcript, cards and debrief are saved to Open WebUI's Meetings knowledge base, visible to management only, and deleted after 12 months unless kept.";
-    $('label.check input#consent').closest("label").lastChild.textContent = " I've told everyone in the meeting that an AI assistant is listening and that the meeting is being recorded.";
+    $("#consentText").textContent = "Everyone taking part knows an AI assistant is listening and that the meeting is being recorded.";
   }
   $("#speechLang").addEventListener("change", refreshSpeechStatus);
   refreshSpeechStatus();
@@ -632,6 +634,9 @@ function pickConvo(key) {
   if (c.start) $("#startBtn").textContent = c.start;
   $("#doneEyebrow").textContent = c.ended || "Finished";
   setAfMode(c.panel);
+  if (!(account && account.edition === "client")) $("#consentText").textContent = key === "listen"
+    ? "It's a recording or a talk, or everyone taking part knows an AI assistant is listening."
+    : "Everyone taking part knows an AI assistant is listening.";
   if (key === "listen") {
     $("#briefPaste").placeholder = "Paste the podcast, video or talk description. Saywell fills in the brief below.";
     if (!$("#goal").value.trim()) $("#goal").value = "I'm listening along. Suggest questions worth asking, and help me capture the ideas, people and books mentioned.";
@@ -1084,6 +1089,7 @@ async function end(reason) {
   $("#copyTranscript").hidden = limited;
   $("#dlAll").textContent = limited ? "Download debrief" : "Download debrief and transcript";
   M.limited = limited;
+  if (!limited && histOn()) $("#doneNotice").textContent = "Saywell doesn't keep this conversation on its servers. Your debrief and score are saved in this browser under Your conversations. The transcript isn't, so copy or download it now if you want it.";
   writeDebrief();
   howYouDid();
   api("/api/me").then((me) => usageLine(me)).catch(() => {});

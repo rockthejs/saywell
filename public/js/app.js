@@ -6,8 +6,8 @@ import { initMeetings, showMeetings } from "./meetings.js";
 
 let me = null;
 const PLAN_COPY = {
-  free: { name: "Free", price: "£0", per: "", bullets: ["3 meetings a month, 30 minutes each", "60 minutes of dictation", "Debrief after every meeting"] },
-  pro:  { name: "Pro", price: "£12", per: "a month", bullets: ["Up to 20 hours of meetings a month", "Tricky conversation prep and dating message replies", "20 hours of dictation", "High-accuracy speech option", "Pop-out card over your call"] },
+  free: { name: "Free", price: "£0", per: "", bullets: ["3 conversations a month, up to 30 minutes each", "Job interview prep with company news", "Debrief and score after every conversation", "60 minutes of dictation"] },
+  pro:  { name: "Pro", price: "£12", per: "a month", bullets: ["Up to 20 hours of live help a month", "Tricky talk and Dating, with chat temperature and texting score", "High-accuracy speech option", "20 hours of dictation", "A generous monthly AI allowance (fair use)"] },
   team: { name: "Team", price: "£20", per: "per seat a month", bullets: ["Everything in Pro", "Shared briefs for pitches", "Priority support"] }
 };
 

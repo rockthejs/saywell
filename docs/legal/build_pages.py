@@ -84,7 +84,7 @@ You need a valid email address. Keep access to that email secure, because sign-i
 
 ## 3. Plans, payment and renewal
 - **Free:** 3 meetings a month of up to 30 minutes each, and 60 minutes of dictation.
-- **Pro:** £12 a month for up to 20 hours of meetings a month, with dictation included.
+- **Pro:** £12 a month for up to 20 hours of live help a month, Tricky talk and Dating, and dictation, within the monthly fair use allowance described below.
 - **Team:** £20 per seat a month, with the same limits per seat.
 - **Merchant of record:** Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle handles payment, invoices, sales tax and refunds, and [Paddle's buyer terms](https://www.paddle.com/legal/checkout-buyer-terms) also apply to your purchase.
 - **Billing:** paid plans are billed monthly in advance and renew automatically each month until you cancel. Prices include VAT or sales tax where it applies, calculated by Paddle at checkout.
