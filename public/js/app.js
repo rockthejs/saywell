@@ -6,7 +6,7 @@ import { initMeetings, showMeetings } from "./meetings.js";
 
 let me = null;
 const PLAN_COPY = {
-  free: { name: "Free", price: "£0", per: "", bullets: ["3 live conversations a month, up to 30 minutes each", "Dating replies and your texting score, 5 a day", "1 job interview prep a month, with company news", "3 Tricky talk preps a month", "Debrief and score after every conversation", "60 minutes of dictation"] },
+  free: { name: "Free", price: "£0", per: "", bullets: ["2 live conversations a month, up to 20 minutes each", "Dating replies and your texting score, 5 a day", "1 job interview prep a month, with company news", "3 Tricky talk preps a month", "Debrief and score after every conversation", "60 minutes of dictation"] },
   pro:  { name: "Pro", price: "£19", per: "a month", yearly: "£120", bullets: ["20 hours of live help a month", "Unlimited interview prep, Tricky talk and Dating replies", "Sharper AI for replies, plus high-accuracy speech", "20 hours of dictation", "A generous monthly AI allowance (fair use)"] }
 };
 
@@ -36,7 +36,7 @@ function renderAccount() {
   const resets = fu ? new Date(fu.resetsOn).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
   $("#usagePanel").innerHTML = `<div class="usage-head"><h3>This month</h3>${me.periodEnd ? `<span class="note">Renews ${new Date(me.periodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</span>` : resets ? `<span class="note">Resets ${resets}</span>` : ""}</div>
     <div class="u-meters">
-      ${live.kind === "sessions" ? meter("Conversations", `${live.used}<small> of ${live.limit}</small>`, live.used, live.limit, "Up to 30 minutes each") : meter("Live help", `${Math.round(live.used / 60 * 10) / 10}<small> of ${live.limit / 60} hrs</small>`, live.used, live.limit, `${live.used} minutes used`)}
+      ${live.kind === "sessions" ? meter("Conversations", `${live.used}<small> of ${live.limit}</small>`, live.used, live.limit, `Up to ${live.sessionMinutes || 20} minutes each`) : meter("Live help", `${Math.round(live.used / 60 * 10) / 10}<small> of ${live.limit / 60} hrs</small>`, live.used, live.limit, `${live.used} minutes used`)}
       ${(dict.limit >= 600 ? meter("Dictation", `${Math.round(dict.used / 6) / 10}<small> of ${Math.round(dict.limit / 60)} hrs</small>`, dict.used, dict.limit, `${dict.used} minutes used`) : meter("Dictation", `${dict.used}<small> of ${dict.limit} min</small>`, dict.used, dict.limit, "Speak, get clean text"))}
       ${fu ? meter("AI allowance", `${fu.percent}<small>%</small>`, fu.percent, 100, "Cards, prep, replies, debriefs") : meter("AI allowance", "No limit", 0, 1, "Admin account")}
     </div>`;

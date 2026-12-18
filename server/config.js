@@ -78,7 +78,7 @@ export const config = {
 
   // Fair-use limits, per calendar month.
   plans: {
-    free: { liveSessions: 3, liveSessionMinutes: 30, dictateMinutes: 60, aiBudgetUsd: Number(env.FREE_AI_BUDGET_USD || 0.75),
+    free: { liveSessions: Number(env.FREE_LIVE_SESSIONS || 2), liveSessionMinutes: Number(env.FREE_LIVE_MINUTES || 20), dictateMinutes: 60, aiBudgetUsd: Number(env.FREE_AI_BUDGET_USD || 0.75),
       // Free allowances. Dating is the free hook, so it's generous and runs on the fast model.
       allowances: { dating: { limit: Number(env.FREE_DATING_PER_DAY || 5), per: "day" }, tricky: { limit: Number(env.FREE_TRICKY_PER_MONTH || 3), per: "month" }, prep: { limit: Number(env.FREE_PREP_PER_MONTH || 1), per: "month" } } },
     pro:  { liveMinutes: Number(env.PRO_LIVE_MINUTES || 1200), dictateMinutes: Number(env.PRO_DICTATE_MINUTES || 1200), aiBudgetUsd: Number(env.PRO_AI_BUDGET_USD || 5) }

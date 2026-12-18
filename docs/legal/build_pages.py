@@ -83,7 +83,7 @@ Saywell gives you a live meeting adviser ("Saywell Live") and dictation ("Saywel
 You need a valid email address. Keep access to that email secure, because sign-in links are sent there. Accounts are for one person. You must be 18 or over.
 
 ## 3. Plans, payment and renewal
-- **Free:** 3 conversations a month of up to 30 minutes each, 1 job interview prep a month, 3 Tricky talk preps a month, 5 sets of Dating replies a day, and 60 minutes of dictation.
+- **Free:** 2 live conversations a month of up to 20 minutes each, 1 job interview prep a month, 3 Tricky talk preps a month, 5 sets of Dating replies a day, and 60 minutes of dictation.
 - **Pro:** £19 a month, or £120 a year, for up to 20 hours of live help a month, unlimited interview prep, Tricky talk and Dating replies, high-accuracy speech and 20 hours of dictation a month, within the monthly fair use allowance described below.
 - **Merchant of record:** Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle handles payment, invoices, sales tax and refunds, and [Paddle's buyer terms](https://www.paddle.com/legal/checkout-buyer-terms) also apply to your purchase.
 - **Billing:** paid plans are billed in advance, monthly or yearly as you choose, and renew automatically at the end of each period until you cancel. Prices include VAT or sales tax where it applies, calculated by Paddle at checkout.
