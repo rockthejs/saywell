@@ -41,7 +41,7 @@ async function refreshSpeechStatus() {
   local.disabled = localState === "unavailable";
   cloud.disabled = !cloudOk || (!paid && localState !== "unavailable");
   $("#cloudNote").textContent = isClient ? "Runs on your organisation's own speech server. Best accuracy, nothing leaves your network."
-    : !cloudOk ? "Not set up on this server." : paid ? "Best accuracy and custom words. Audio is processed by our speech provider and not kept." : "Pro and Team plans.";
+    : !cloudOk ? "Not set up on this server." : paid ? "Best accuracy and custom words. Audio is processed by our speech provider and not kept." : "Pro plan.";
   if (isClient && !refreshSpeechStatus.done) { cloud.checked = true; refreshSpeechStatus.done = true; }
   if (local.disabled && !cloud.disabled) cloud.checked = true;
   if (cloud.disabled && !local.disabled) local.checked = true;
