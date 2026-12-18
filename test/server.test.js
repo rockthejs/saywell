@@ -480,3 +480,28 @@ test("the live coach knows the kind of conversation and how OUR SIDE is talking"
   assert.match(DEBRIEF_SYSTEM, /Thank-you email/);
   for (const p of [ADVISOR_SYSTEM, DEBRIEF_SYSTEM]) assert.ok(!p.includes("\u2014"), "no em dashes in prompts");
 });
+
+test("model head-to-head endpoint is hidden without its token and runs both models with it", async () => {
+  const { createApp } = await import("../server/app.js");
+  const { openDb } = await import("../server/db.js");
+  const sent = [];
+  const fetchImpl = async (url, init) => { const b = JSON.parse(init.body); sent.push(b); return new Response(JSON.stringify({ choices: [{ message: { content: '{"show":false}' } }], usage: { prompt_tokens: 100, completion_tokens: 5, cost: 0.0004 } }), { status: 200 }); };
+  const config = { appName: "Saywell", dev: true, baseUrl: "http://localhost:0", sessionSecret: "s", mail: { resendKey: "", from: "x" }, assembly: { key: "" }, adminEmails: [], evalToken: "sekret-token",
+    ai: { live: { provider: "openrouter", model: "anthropic/claude-haiku-5.5" }, debrief: { provider: "openrouter", model: "anthropic/claude-sonnet-5.5" }, providers: { openrouter: { key: "k", baseUrl: "https://openrouter.ai/api/v1", order: [] } } },
+    paddle: {}, plans: { free: { liveSessions: 2, liveSessionMinutes: 20, dictateMinutes: 60 }, pro: { liveMinutes: 1200, dictateMinutes: 1200 } } };
+  const { createServer } = await import("node:http");
+  const srv = createServer(createApp({ config, db: openDb(":memory:"), fetchImpl, log: () => {} })); await new Promise((r) => srv.listen(0, r));
+  const base = `http://localhost:${srv.address().port}`;
+  const post = (headers) => fetch(base + "/api/admin/eval", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ tier: "fast", cases: ["smalltalk", "sales-price-twice"] }) });
+  try {
+    assert.equal((await post({})).status, 404);
+    assert.equal((await post({ "x-eval-token": "wrong-token!" })).status, 404);
+    const r = await post({ "x-eval-token": "sekret-token" });
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.results.length, 4, "two cases through two models");
+    assert.deepEqual([...new Set(sent.map((b) => b.model))].sort(), ["anthropic/claude-haiku-5.5", "openai/gpt-6-luna"]);
+    assert.ok(sent.every((b) => b.provider.zdr === true && b.provider.data_collection === "deny"), "zero data retention on every model");
+    assert.equal(j.results[0].cost, 0.0004);
+  } finally { srv.closeAllConnections(); srv.close(); }
+});
