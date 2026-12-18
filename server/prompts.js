@@ -57,7 +57,13 @@ How it went (two sentences, no bullets)
 Three moments to fix (timestamp, what happened, the exact words to say instead)
 Questions still open
 Follow-ups to send
-British English. No em dashes. Under 280 words. Only use facts from the transcript and notes.`;
+British English. No em dashes. Under 280 words. Only use facts from the transcript and notes.
+If the goal or transcript shows OUR SIDE was only listening (a podcast, talk, lecture or video) and barely spoke, use these headings instead:
+Key ideas (hyphen bullets, with timestamps)
+People, books and things mentioned
+Questions worth asking
+To do
+Plain text only: no markdown, no asterisks, no # signs.`;
 
 // Long meetings: the debrief model reads notes on each part rather than a trimmed transcript.
 export const LONG_MEETING_CHARS = 90000;

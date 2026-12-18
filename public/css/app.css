@@ -190,3 +190,9 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .explain .x-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .explain .x-ask { background: var(--insert-wash); border-radius: 8px; padding: 6px 8px; }
 .explain .x-src { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+
+.debrief { white-space: normal; }
+.debrief .db-head { font-weight: 700; margin-top: 14px; }
+.debrief .db-head:first-child { margin-top: 0; }
+.debrief .db-item { padding-left: 16px; text-indent: -12px; }
+.debrief .db-item::before { content: "• "; color: var(--muted); }

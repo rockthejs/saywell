@@ -119,3 +119,11 @@ test("run-on speech: questions are trimmed to the question, and long silences as
   const r = e.addTurn({ side: "them", who: "Them", text: "We emailed every producer with a short pitch and a demo video, that is all it took.", start: 230, end: 250 });
   assert.ok(!r.hint, "no nudge right after speaking");
 });
+
+test("debrief text loses stray markdown", async () => {
+  globalThis.document ??= undefined;
+  const src = (await import("node:fs")).readFileSync(new URL("../public/js/live.js", import.meta.url), "utf8");
+  const body = src.slice(src.indexOf("export function plainDebrief"), src.indexOf("function renderDebrief"));
+  const plainDebrief = new Function(body.replace("export ", "") + "; return plainDebrief;")();
+  assert.equal(plainDebrief("**How it went**\n## Questions\n* one\n- two **bold** here"), "How it went\nQuestions\n- one\n- two bold here");
+});

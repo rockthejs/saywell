@@ -139,7 +139,7 @@ export function initLive(me) {
   $("#endBtn").addEventListener("click", () => end());
   $("#popBtn").addEventListener("click", popOut);
   $("#newMeeting").addEventListener("click", reset);
-  $("#copyDebrief").addEventListener("click", () => copyText($("#debrief").textContent));
+  $("#copyDebrief").addEventListener("click", () => copyText(M && M.debrief ? M.debrief : $("#debrief").textContent));
   $("#copyTranscript").addEventListener("click", () => M && copyText(M.engine.plainTranscript()));
   $("#dlAll").addEventListener("click", () => {
     if (!M) return;
@@ -479,6 +479,21 @@ async function end(reason) {
   api("/api/me").then((me) => usageLine(me)).catch(() => {});
 }
 
+// Models sometimes add markdown (**Heading**, # Heading) despite being asked for plain text.
+export function plainDebrief(t) {
+  return String(t).replace(/^#{1,6}\s+/gm, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^\*\s+/gm, "- ");
+}
+function renderDebrief(box, text) {
+  const lines = plainDebrief(text).split("\n");
+  box.innerHTML = lines.map((l) => {
+    const t = l.trim();
+    if (!t) return "<br>";
+    if (/^- /.test(t)) return `<div class="db-item">${esc(t.slice(2))}</div>`;
+    const heading = t.length < 60 && !/[.?!]$/.test(t) && !/:\s/.test(t);
+    return heading ? `<div class="db-head">${esc(t)}</div>` : `<div>${esc(t)}</div>`;
+  }).join("");
+}
+
 async function writeDebrief() {
   const box = $("#debrief");
   if (!M || !M.engine.turns.length) { box.innerHTML = `<span class="muted">Nothing was said, so there's nothing to debrief.</span>`; return; }
@@ -495,8 +510,9 @@ async function writeDebrief() {
     if (!res.ok || !res.body) { let m = "Couldn't write the debrief. Try again."; try { m = (await res.json()).error || m; } catch { /* keep default */ } box.textContent = m; return; }
     const reader = res.body.getReader(), dec = new TextDecoder();
     let text = "";
-    for (;;) { const { done, value } = await reader.read(); if (done) break; text += dec.decode(value, { stream: true }); box.textContent = text; }
+    for (;;) { const { done, value } = await reader.read(); if (done) break; text += dec.decode(value, { stream: true }); renderDebrief(box, text); }
     if (!text.trim()) { box.textContent = "The debrief came back empty. Press “Write the debrief again”."; return; }
+    text = plainDebrief(text);
     M.debrief = text;
     if (/\[Saved for management\]/.test(text)) M.saved = true;
   } catch { box.textContent = "Couldn't write the debrief. Check your connection and try again."; }
