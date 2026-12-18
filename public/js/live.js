@@ -219,17 +219,22 @@ function renderPrep(r) {
   const news = (r.news || []).map((n) => `<div><div>${n.date ? `<strong>${esc(n.date)}</strong> ` : ""}${esc(n.item)}</div>${n.use ? `<div class="use">${esc(n.use)}</div>` : ""}</div>`).join("");
   const src = (r.sources || []).length ? `<div class="prep-src">From the web: ${r.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join("")}</div>` : "";
   $("#prepBody").innerHTML =
-    (qs ? `<h4>Questions they'll probably ask</h4>${qs}` : "")
+    (r.aboutMe ? `<h4>"Tell me about yourself"</h4><p class="prep-about">${esc(r.aboutMe)}</p>` : "")
+    + (qs ? `<h4>Questions they'll probably ask</h4>${qs}` : "")
     + (news ? `<h4>Latest on ${esc(r.company || "the company")}</h4><div class="prep-news">${news}</div>${src}` : "")
-    + ((r.askThem || []).length ? `<h4>Questions to ask them</h4><ol>${r.askThem.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : "");
+    + ((r.askThem || []).length ? `<h4>Questions to ask them</h4><ol>${r.askThem.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : "")
+    + (r.salary ? `<h4>If they ask about salary</h4><p>${esc(r.salary)}</p>` : "");
   $("#prepSheet").hidden = false; $("#prepSheet").open = true;
 }
 function prepText(r) {
   if (r.kind === "tricky") return trickyText(r);
-  const out = [`Interview prep${r.company ? `: ${r.company}` : ""}`, "", "Questions they'll probably ask"];
+  const out = [`Interview prep${r.company ? `: ${r.company}` : ""}`, ""];
+  if (r.aboutMe) out.push("Tell me about yourself", r.aboutMe, "");
+  out.push("Questions they'll probably ask");
   (r.questions || []).forEach((q, i) => { out.push(`${i + 1}. ${q.q}`); if (q.story) out.push(`   Use: ${q.story}`); q.points.forEach((p, j) => out.push(`   ${j + 1}) ${p}`)); });
   if ((r.news || []).length) { out.push("", `Latest on ${r.company || "the company"}`); r.news.forEach((n) => out.push(`- ${n.date ? n.date + ": " : ""}${n.item}${n.use ? ` (${n.use})` : ""}`)); (r.sources || []).forEach((s) => out.push(`  ${s.title}: ${s.url}`)); }
   if ((r.askThem || []).length) { out.push("", "Questions to ask them"); r.askThem.forEach((x) => out.push(`- ${x}`)); }
+  if (r.salary) out.push("", "If they ask about salary", r.salary);
   return out.join("\n");
 }
 
@@ -846,6 +851,17 @@ function renderPartials() {
 }
 function autoscroll() { if (transcriptPick()) return; /* don't move text out from under a selection */ const ol = $("#transcript"); if (ol.scrollHeight - ol.scrollTop - ol.clientHeight < 160) ol.scrollTop = ol.scrollHeight; }
 
+// What kind of conversation this is, so the live coach and the debrief coach for it.
+const convoKind = () => (convo === "interview" ? "interview" : convo === "tricky" ? "tricky" : convo === "listen" ? "listen" : "meeting");
+// How OUR SIDE is talking: their share of the conversation and how long they've been going without a break.
+function delivery() {
+  if (!M || M.mode !== "call") return undefined;
+  const turns = M.engine.turns;
+  let i = turns.length;
+  while (i > 0 && turns[i - 1].side === "us") i--;
+  const run = turns.slice(i);
+  return { share: M.engine.share(), streak: run.length ? Math.max(0, run[run.length - 1].end - run[0].start) : 0 };
+}
 async function askAdviser(hint) {
   if (M.thinking) return;
   const t = M.now();
@@ -853,8 +869,8 @@ async function askAdviser(hint) {
   M.thinking = true; renderHud();
   try {
     const { card, skipped } = await api("/api/advise", {
-      sessionId: M.sessionId, brief: M.brief, mode: M.mode,
-      transcript: M.engine.transcript(60), shown: M.engine.cards.map((c) => c.text), hint
+      sessionId: M.sessionId, brief: M.brief, mode: M.mode, kind: convoKind(),
+      transcript: M.engine.transcript(60), shown: M.engine.cards.map((c) => c.text), hint, delivery: delivery()
     });
     if (skipped === "fair-use" && M && !M.fairUseNoted) { M.fairUseNoted = true; toast("You've reached this month's AI allowance, so AI cards have paused. The transcript and rule-based nudges carry on."); }
     if (M && M.state === "live") { const c = M.engine.acceptAICard(card, M.now()); if (c) addCard(c); }
@@ -1161,7 +1177,7 @@ async function writeDebrief() {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
       body: JSON.stringify({ brief: M.brief, transcript: M.engine.plainTranscript(), cards: M.engine.cards.map((c) => `${mmss(c.t)} ${c.text}`),
         summary: M.summary ? M.summary.points : undefined,
-        moments: M.moments.length ? M.moments.map((x) => ({ t: mmss(x.t), said: x.said, card: x.card })) : undefined,
+        moments: M.moments.length ? M.moments.map((x) => ({ t: mmss(x.t), said: x.said, card: x.card })) : undefined, kind: convoKind(),
         // Client edition: the server saves the meeting for management once the debrief is written (only the first time).
         save: account.edition === "client" && !M.saved, title: $("#meetingTitle").value.trim() })
     });

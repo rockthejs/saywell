@@ -8,7 +8,7 @@ import { complete, stream, notReady, parseJsonReply, webLookup } from "./llm.js"
 import { createClientEdition } from "./client.js";
 import { acceptWebSocket } from "./ws.js";
 import { attachSpeechSocket } from "./stt-server.js";
-import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser, BRIEF_SYSTEM, briefUser, PREP_SYSTEM, prepUser, DATING_SYSTEM, datingUser, TRICKY_SYSTEM, trickyUser, HOWYOUDID_SYSTEM, howYouDidUser } from "./prompts.js";
+import { ADVISOR_SYSTEM, advisorStable, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser, BRIEF_SYSTEM, briefUser, PREP_SYSTEM, prepUser, DATING_SYSTEM, datingUser, TRICKY_SYSTEM, trickyUser, HOWYOUDID_SYSTEM, howYouDidUser } from "./prompts.js";
 
 const PUBLIC = resolve("public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -384,7 +384,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         try { knowledge = await client.knowledge(user, query); }
         catch (e) { log(JSON.stringify({ level: "warn", msg: "knowledge search failed", status: e.status })); }
       }
-      const text = await complete({ ai: config.ai, job: "live", system: ADVISOR_SYSTEM, user: advisorUser({ ...body, knowledge }), maxTokens: 300, fetchImpl, onUsage: track("live", user) });
+      const text = await complete({ ai: config.ai, job: "live", system: ADVISOR_SYSTEM, stable: advisorStable(body), user: advisorUser({ ...body, knowledge, withStable: false }), maxTokens: 300, fetchImpl, onUsage: track("live", user) });
       const card = parseJsonReply(text);
       // Mark cards that drew on a company document so the card can say "From: <document>" rather than "From your notes".
       if (card && card.source && knowledge.length) {
@@ -452,6 +452,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       send(res, 200, {
         brief: { goal: t(b.goal, 1000), audience, notes: t(b.notes, 8000), ourSide: t(b.ourSide, 300), theirSide: t(b.theirSide, 300) },
         questions, news, askThem: (Array.isArray(out.askThem) ? out.askThem : []).slice(0, 4).map((x) => t(x, 300)).filter(Boolean),
+        aboutMe: t(out.aboutMe, 1200), salary: t(out.salary, 500),
         sources: web ? web.sources : [], searched: Boolean(web)
       });
     },
@@ -605,7 +606,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
             }));
           }
         }
-        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser({ ...body, sectionNotes }), maxTokens: 900, fetchImpl, onText: write, onUsage: track("debrief", user) });
+        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser({ ...body, sectionNotes }), maxTokens: 1100, fetchImpl, onText: write, onUsage: track("debrief", user) });
       } catch { ok = false; try { res.write("\n\n[The debrief stopped early. Try again.]"); } catch { /* gone */ } }
       if (client && body.save) {
         // Client edition: save transcript, cards and debrief for management, even if the debrief failed.

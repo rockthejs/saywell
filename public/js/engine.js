@@ -20,7 +20,7 @@ export function trimQuestion(q, max = 25) {
   return "…" + w.slice(-max).join(" ");
 }
 
-export const KINDS = { ask: "Ask", add: "Add", answer: "Answer", clarify: "Clarify", pace: "Pace", close: "Close" };
+export const KINDS = { ask: "Ask", add: "Add", answer: "Answer", coach: "Coach", clarify: "Clarify", pace: "Pace", close: "Close" };
 
 const JARGON = ["rag", "embedding", "embeddings", "vector database", "vector", "reranker", "llm", "llms", "quantised", "quantized",
   "inference", "latency", "p95", "orchestration", "deterministic", "map-reduce", "top-k", "corpus", "open weights", "benchmarks",

@@ -1,7 +1,7 @@
 // Saywell service worker: makes the app installable and quick to open.
 // It only ever caches the app's own code and icons. API calls, speech and anything
 // with meeting content go straight to the network and are never stored.
-const VERSION = "saywell-v31";
+const VERSION = "saywell-v32";
 const SHELL = ["/app", "/css/app.css", "/js/app.js", "/js/api.js", "/js/live.js", "/js/dictate.js", "/js/capture.js",
   "/js/local-speech.js", "/js/engine.js", "/js/cleanup.js", "/js/briefs.js", "/js/meetings.js", "/js/pcm-worklet.js", "/js/files.js",
   "/icons/icon-192.png", "/icons/icon.svg", "/manifest.webmanifest"];

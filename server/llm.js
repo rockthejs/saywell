@@ -65,6 +65,18 @@ async function noteMandatoryReasoning(res, provider, model) {
   return true;
 }
 
+// Prompt caching: Claude re-reads a cached prefix (the system prompt, and the brief during a meeting)
+// at a fraction of the price and faster. Other providers (OpenAI) cache long prefixes automatically.
+const CACHE = { type: "ephemeral" };
+export const isClaude = (provider, model) => provider === "anthropic" || (provider === "openrouter" && /claude|^anthropic\//i.test(String(model)));
+function withStable(provider, model, stable, user) {
+  if (!stable) return user;
+  const rest = typeof user === "string" ? [{ type: "text", text: user }] : user;
+  if (isClaude(provider, model)) return [{ type: "text", text: stable, cache_control: CACHE }, ...rest];
+  return typeof user === "string" ? `${stable}\n${user}` : [{ type: "text", text: stable }, ...rest];
+}
+const systemFor = (provider, model, system) => (isClaude(provider, model) ? [{ type: "text", text: system, cache_control: CACHE }] : system);
+
 // `user` is a string, or an array of OpenAI-style content parts (text and PDF files).
 function openaiRequest(ai, provider, model, system, user, maxTokens, stream, plugins) {
   const p = ai.providers[provider];
@@ -74,7 +86,7 @@ function openaiRequest(ai, provider, model, system, user, maxTokens, stream, plu
     model,
     max_tokens: maxTokens,
     stream,
-    messages: [{ role: "system", content: system }, { role: "user", content: user }]
+    messages: [{ role: "system", content: systemFor(provider, model, system) }, { role: "user", content: user }]
   };
   if (plugins && plugins.length) body.plugins = plugins;
   if (provider === "openrouter") {
@@ -100,7 +112,7 @@ function anthropicContent(user) {
       const m = String(p.image_url.url).match(/^data:([^;]+);base64,(.*)$/);
       return { type: "image", source: { type: "base64", media_type: m ? m[1] : "image/jpeg", data: m ? m[2] : "" } };
     }
-    return { type: "text", text: p.text };
+    return { type: "text", text: p.text, ...(p.cache_control ? { cache_control: p.cache_control } : {}) };
   });
 }
 function anthropicRequest(ai, model, system, user, maxTokens, stream) {
@@ -109,7 +121,7 @@ function anthropicRequest(ai, model, system, user, maxTokens, stream) {
     init: {
       method: "POST",
       headers: { "x-api-key": ai.providers.anthropic.key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: maxTokens, system, stream, messages: [{ role: "user", content: anthropicContent(user) }] })
+      body: JSON.stringify({ model, max_tokens: maxTokens, system: systemFor("anthropic", model, system), stream, messages: [{ role: "user", content: anthropicContent(user) }] })
     }
   };
 }
@@ -124,8 +136,9 @@ function fail(res, provider) {
 // onUsage({ model, input, output, cost }) receives token counts only (cost in USD when the provider reports it).
 const usageOf = (u = {}) => ({ input: u.input_tokens ?? u.prompt_tokens ?? 0, output: u.output_tokens ?? u.completion_tokens ?? 0, cost: typeof u.cost === "number" ? u.cost : null });
 
-export async function complete({ ai, job, system, user, maxTokens = 400, fetchImpl = fetch, signal, onUsage, plugins }) {
+export async function complete({ ai, job, system, user, stable, maxTokens = 400, fetchImpl = fetch, signal, onUsage, plugins }) {
   const { provider, model } = ai[job];
+  user = withStable(provider, model, stable, user);
   const build = () => provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, false) : openaiRequest(ai, provider, model, system, user, maxTokens, false, plugins);
   let req = build();
   let res = await fetchImpl(req.url, { ...req.init, signal });
