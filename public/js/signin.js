@@ -23,3 +23,8 @@ $("#signin").addEventListener("submit", async (e) => {
     msg.className = "msg err"; msg.textContent = err.message;
   } finally { $("#go").disabled = false; }
 });
+
+// "Sign in" and "Start free" both use the same email link: jump to the form and put the cursor in it.
+document.querySelectorAll("[data-focus-email]").forEach((a) => a.addEventListener("click", () => {
+  setTimeout(() => { const el = document.getElementById("email"); if (el) el.focus({ preventScroll: true }); }, 350);
+}));

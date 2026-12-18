@@ -68,7 +68,7 @@ function renderAccount() {
           y.addEventListener("click", () => checkout(me.paddle.priceProYearly));
           foot.append(y);
         }
-        const n = document.createElement("p"); n.textContent = "30-day money-back guarantee. Cancel any time."; foot.append(n);
+        const n = document.createElement("p"); n.textContent = "14-day money-back guarantee on your first payment. Cancel any time."; foot.append(n);
       }
       div.append(foot);
     }

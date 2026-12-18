@@ -136,8 +136,10 @@ Email support@gosaywell.com, or write to {CO}, {ADDR}.
 REFUNDS = """
 We want you to be happy with Saywell. If you're not, you can have your money back.
 
-## 30-day money-back guarantee
-If you change your mind, you can ask for a full refund within **30 days** of any payment, for any reason. That applies to your first payment and to each monthly renewal.
+## 14-day money-back guarantee on your first payment
+If Pro isn't for you, you can ask for a full refund within **14 days** of your first payment, for any reason. This applies once per account, to your first Pro payment, whether monthly or yearly. Renewals aren't covered, but you can cancel at any time so you're not charged again.
+
+This doesn't affect your statutory rights. If something we sell you is faulty or not as described, you're entitled to a remedy under UK consumer law whatever the time limit above.
 
 ## How to ask for a refund
 Our orders are handled by our reseller, Paddle.com, which is the Merchant of Record. To request a refund:
@@ -147,7 +149,7 @@ Our orders are handled by our reseller, Paddle.com, which is the Merchant of Rec
 Refunds go back to the payment method you used. They're usually processed within 5 to 10 working days, depending on your bank.
 
 ## Cancelling
-You can cancel at any time from Account, then Manage billing and invoices, or at paddle.net. You'll keep paid features until the end of the month you've paid for, and you won't be charged again.
+You can cancel at any time from Account, then Manage billing and invoices, or at paddle.net. You'll keep paid features until the end of the period you've paid for, and you won't be charged again.
 
 ## Your legal rights
 This policy is in addition to your rights under consumer law, not instead of them.
@@ -216,7 +218,7 @@ If we change this notice in a way that matters, we'll tell you by email or in th
 """
 
 pages = [("terms", "Terms of service", "The terms for using Saywell, the live meeting adviser and dictation app.", TERMS),
-         ("refunds", "Refund policy", "Saywell's 30-day money-back guarantee and how to request a refund.", REFUNDS),
+         ("refunds", "Refund policy", "Saywell's 14-day money-back guarantee on your first payment, and how to request a refund.", REFUNDS),
          ("privacy", "Privacy notice", "What Saywell collects, why, and what it never keeps.", PRIVACY)]
 for slug, title, intro, body in pages:
     (OUT / f"{slug}.html").write_text(page(slug, title, intro, body))

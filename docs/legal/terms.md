@@ -16,7 +16,7 @@ You need a valid email address. Keep access to your email secure, because sign-i
 - **Fair use:** limits reset on the 1st of each month. We may contact you if usage looks automated or abusive.
 - **Payments:** handled by Paddle, our reseller and merchant of record. Paddle's buyer terms also apply to your purchase. Prices include VAT where applicable.
 - **Cancelling:** you can cancel any time from Account → Manage billing. You keep access until the end of the period you've paid for.
-- **Refunds:** [e.g. within 14 days of your first payment if you haven't used more than 1 hour of meetings; otherwise no partial refunds].
+- **Refunds:** a full refund within 14 days of your first Pro payment, for any reason. Renewals aren't covered; you can cancel any time. See the refund policy.
 
 ## 4. Acceptable use
 Don't use Saywell to record people without telling them, to break the law, or to try to break or overload the service.

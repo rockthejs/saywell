@@ -136,6 +136,10 @@
   .cd-progress i { display: block; height: 100%; width: 0; background: var(--insert); }
   .cd-note { margin: 0; font-size: 13px; color: var(--muted); }
   @media (max-width: 860px) { .cd-lines { min-height: 170px; } .cd-slot { min-height: 140px; } }
+  .top-actions { display: flex; align-items: center; gap: 14px; }
+  .top-link { color: inherit; text-decoration: none; font-weight: 600; font-size: 15px; }
+  .top-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .top-actions .btn { white-space: nowrap; }
   .closer { text-align: center; padding: 10px 0 70px; }
   .closer h2 { font-size: clamp(36px, 5vw, 64px); margin: 0 0 18px; }
 
@@ -151,7 +155,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="bar"><a class="logo" href="/"><i></i>Saywell</a><a class="btn ghost" href="#signin">Sign in</a></header>
+  <header class="bar"><a class="logo" href="/"><i></i>Saywell</a><nav class="top-actions"><a class="top-link" href="#signin" data-focus-email>Sign in</a><a class="btn" href="#signin" data-focus-email>Start free</a></nav></header>
 
   <section class="hero">
     <div>
@@ -302,7 +306,7 @@
         <b>Pro</b>
         <div class="price">£19<small>a month</small></div>
         <p class="note" style="margin:-6px 0 12px">or £120 a year, just £10 a month</p>
-        <ul><li>Unlimited interview prep, for every round</li><li>Up to 20 hours of live help a month</li><li>Unlimited Tricky talk prep and Dating replies, with sharper AI</li><li>20 hours of dictation</li><li>Cancel any time, 30-day money-back guarantee</li></ul>
+        <ul><li>Unlimited interview prep, for every round</li><li>Up to 20 hours of live help a month</li><li>Unlimited Tricky talk prep and Dating replies, with sharper AI</li><li>20 hours of dictation</li><li>14-day money-back guarantee on your first payment. Cancel any time.</li></ul>
       </div>
     </div>
     <p class="note">Need it for a team? Email <a href="mailto:support@gosaywell.com">support@gosaywell.com</a>.</p>

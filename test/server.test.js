@@ -325,7 +325,7 @@ test("AI token counts are recorded per job for the cost page, with no content", 
 });
 
 test("legal pages are published and linked for Paddle's domain review", async () => {
-  for (const [path, must] of [["/terms", /Paddle\.com is the Merchant of Record for all our orders/], ["/refunds", /30 days[\s\S]*paddle\.net/], ["/privacy", /05786594[\s\S]*Poland Street[\s\S]*Paddle/]]) {
+  for (const [path, must] of [["/terms", /Paddle\.com is the Merchant of Record for all our orders/], ["/refunds", /14 days(<\/strong>)? of your first payment[\s\S]*paddle\.net/], ["/privacy", /05786594[\s\S]*Poland Street[\s\S]*Paddle/]]) {
     const r = await fetch(base + path);
     assert.equal(r.status, 200, path);
     assert.match(await r.text(), must, path);
