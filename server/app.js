@@ -472,7 +472,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       requireAllowance(user, "dating");
       requireBudget(user);
       // Free replies use the fast model, which keeps the free hook cheap to run. Pro gets the sharper one.
-      const datingJob = hasPro(user) ? "debrief" : "live";
+      const datingJob = hasPro(user) ? "debrief" : (config.ai.dating ? "dating" : "live");
       if (notReady(config.ai, datingJob)) throw new HttpError(503, "AI isn't configured on this server.");
       const text = await complete({ ai: config.ai, job: datingJob, system: DATING_SYSTEM,
         user: withFiles(datingUser({ chat, profile, about: body.about, aim: body.aim }), images), maxTokens: 1200, fetchImpl, onUsage: track("dating", user) });

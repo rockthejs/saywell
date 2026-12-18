@@ -40,7 +40,10 @@ export function aiConfigFromEnv(env) {
     const model = env[`${job.toUpperCase()}_MODEL`] || legacy || (DEFAULT_MODELS[provider] || {})[job] || "";
     return { provider, model };
   };
-  return { live: pick("live"), debrief: pick("debrief"), providers };
+  const live = pick("live");
+  // Free Dating replies can use their own model (DATING_MODEL); by default the same fast model as live help.
+  const dating = env.DATING_MODEL ? { provider: (env.DATING_PROVIDER || live.provider).toLowerCase(), model: env.DATING_MODEL } : live;
+  return { live, debrief: pick("debrief"), dating, providers };
 }
 
 /** Is this job ready to run? Returns null if yes, or a reason. */

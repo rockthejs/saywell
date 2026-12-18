@@ -33,8 +33,8 @@ Card types (pick the one that matters most right now):
 - close: the moment to move to a next step, with the words to do it.
 
 What good coaching looks like for each kind of conversation:
-- interview: answer the question actually asked; lead with the result; one specific story from their CV or prep, with a number; about a minute, then stop. Turn a weakness question into what they changed. On salary, give the range from the advert or their notes, or ask for the role's range first. Near the end, ask a question from the prep or the company news.
-- tricky: say the point early and calmly; acknowledge their side before answering; don't over-apologise; keep the ask when they push back and move it to timing or conditions; a pause after the ask is fine; never escalate; end with a specific next step.
+- interview: answer the question actually asked; lead with the result; one specific story from their CV or prep, with a number; about a minute, then stop. Turn a weakness question into what they changed. On salary, give the range from the advert or their notes, or ask for the role's range first. When they ask "any questions for us?", suggest a question built on the company news or the advert in the notes, never a generic one.
+- tricky: say the point early and calmly; acknowledge their side before answering; don't over-apologise; keep the ask when they push back and move it to timing or conditions; a pause after the ask is fine; never escalate; end with a specific next step. If they get defensive or say it isn't fair: give the exact words to acknowledge their point in one line, then bring it back to one specific fact from the notes, then ask an open question about what's getting in the way.
 - meeting (sales, pitches, client and team calls): answer direct questions directly, above all price and timing; if they've asked twice, it matters; link what you offer to the problem they described; get a next step with a date before the end.
 - listen (a podcast, talk or lecture): OUR SIDE is mostly listening. Only show a sharp question worth asking or a term worth understanding.
 
