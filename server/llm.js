@@ -54,6 +54,17 @@ export function notReady(ai, job) {
   return null;
 }
 
+// Models OpenRouter says can't have reasoning switched off (learned from their first 400 and remembered).
+const mustReason = new Set();
+const REASONING_ROOM = 2500;
+async function noteMandatoryReasoning(res, provider, model) {
+  if (provider !== "openrouter" || res.status !== 400 || mustReason.has(model)) return false;
+  const text = await res.text().catch(() => "");
+  if (!/reasoning is mandatory/i.test(text)) return false;
+  mustReason.add(model);
+  return true;
+}
+
 function openaiRequest(ai, provider, model, system, user, maxTokens, stream) {
   const p = ai.providers[provider];
   const headers = { "Content-Type": "application/json" };
@@ -69,6 +80,10 @@ function openaiRequest(ai, provider, model, system, user, maxTokens, stream) {
     if (p.title) headers["X-Title"] = p.title;
     // Zero data retention is not optional: only route to endpoints that keep nothing.
     body.provider = { zdr: true, data_collection: "deny", ...(p.order.length ? { order: p.order } : {}) };
+    // Hidden "thinking" counts against max_tokens, so a model that thinks can run out before it writes a word.
+    // Turn it off where we can; where a model insists on it, give it room to think and still answer.
+    if (mustReason.has(model)) body.max_tokens = maxTokens + REASONING_ROOM;
+    else body.reasoning = { enabled: false };
   }
   if (provider === "ollama") body.options = { temperature: 0.2 };
   if (stream) body.stream_options = { include_usage: true };
@@ -98,8 +113,10 @@ const usageOf = (u = {}) => ({ input: u.input_tokens ?? u.prompt_tokens ?? 0, ou
 
 export async function complete({ ai, job, system, user, maxTokens = 400, fetchImpl = fetch, signal, onUsage }) {
   const { provider, model } = ai[job];
-  const req = provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, false) : openaiRequest(ai, provider, model, system, user, maxTokens, false);
-  const res = await fetchImpl(req.url, { ...req.init, signal });
+  const build = () => provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, false) : openaiRequest(ai, provider, model, system, user, maxTokens, false);
+  let req = build();
+  let res = await fetchImpl(req.url, { ...req.init, signal });
+  if (!res.ok && await noteMandatoryReasoning(res, provider, model)) { req = build(); res = await fetchImpl(req.url, { ...req.init, signal }); }
   if (!res.ok) throw fail(res, provider);
   const json = await res.json();
   if (onUsage && json.usage) { try { onUsage({ model, ...usageOf(json.usage) }); } catch { /* accounting never breaks a reply */ } }
@@ -111,8 +128,10 @@ export async function complete({ ai, job, system, user, maxTokens = 400, fetchIm
 /** Stream a reply, calling onText(delta) as text arrives. */
 export async function stream({ ai, job, system, user, maxTokens = 900, onText, fetchImpl = fetch, signal, onUsage }) {
   const { provider, model } = ai[job];
-  const req = provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, true) : openaiRequest(ai, provider, model, system, user, maxTokens, true);
-  const res = await fetchImpl(req.url, { ...req.init, signal });
+  const build = () => provider === "anthropic" ? anthropicRequest(ai, model, system, user, maxTokens, true) : openaiRequest(ai, provider, model, system, user, maxTokens, true);
+  let req = build();
+  let res = await fetchImpl(req.url, { ...req.init, signal });
+  if (!res.ok && await noteMandatoryReasoning(res, provider, model)) { req = build(); res = await fetchImpl(req.url, { ...req.init, signal }); }
   if (!res.ok || !res.body) throw fail(res, provider);
   const decoder = new TextDecoder();
   let buf = "", inThink = false;
@@ -182,6 +201,7 @@ export async function webLookup({ ai, query, fetchImpl = fetch, onUsage, maxResu
     plugins: [{ id: "web", engine: "exa", max_results: maxResults }],
     provider: { zdr: true, data_collection: "deny", ...(p.order.length ? { order: p.order } : {}) }
   };
+  if (mustReason.has(body.model)) body.max_tokens += REASONING_ROOM; else body.reasoning = { enabled: false };
   const res = await fetchImpl(`${p.baseUrl}/chat/completions`, { method: "POST", headers, body: JSON.stringify(body) });
   if (!res.ok) throw fail(res, "openrouter");
   const json = await res.json();

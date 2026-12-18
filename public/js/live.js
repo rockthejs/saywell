@@ -496,6 +496,7 @@ async function writeDebrief() {
     const reader = res.body.getReader(), dec = new TextDecoder();
     let text = "";
     for (;;) { const { done, value } = await reader.read(); if (done) break; text += dec.decode(value, { stream: true }); box.textContent = text; }
+    if (!text.trim()) { box.textContent = "The debrief came back empty. Press “Write the debrief again”."; return; }
     M.debrief = text;
     if (/\[Saved for management\]/.test(text)) M.saved = true;
   } catch { box.textContent = "Couldn't write the debrief. Check your connection and try again."; }

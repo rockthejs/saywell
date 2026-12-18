@@ -263,3 +263,28 @@ test("web lookups send only the term and return their sources", async () => {
   assert.equal(sent.messages[1].content, 'What is "ResalePal"?', "only the term is sent");
   assert.equal(await webLookup({ ai: { live: { provider: "ollama" } }, query: "x" }), null);
 });
+
+test("OpenRouter: thinking is switched off, and a model that insists on it gets room to answer", async () => {
+  const { complete, stream } = await import("../server/llm.js");
+  const ai = { live: { provider: "openrouter", model: "a/thinker" }, debrief: { provider: "openrouter", model: "a/thinker" },
+    providers: { openrouter: { key: "k", baseUrl: "https://openrouter.ai/api/v1", order: [] } } };
+  const sent = [];
+  const fetchImpl = async (url, init) => {
+    const b = JSON.parse(init.body); sent.push(b);
+    if (b.reasoning && b.reasoning.enabled === false) return new Response('{"error":{"message":"Reasoning is mandatory for this endpoint and cannot be disabled.","code":400}}', { status: 400 });
+    if (b.stream) return new Response('data: {"choices":[{"delta":{"content":"","reasoning":"hmm"}}]}\n\ndata: {"choices":[{"delta":{"content":"Debrief"}}]}\n\ndata: [DONE]\n\n', { status: 200 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }), { status: 200 });
+  };
+  assert.equal(await complete({ ai, job: "live", system: "s", user: "u", maxTokens: 400, fetchImpl }), "ok");
+  assert.equal(sent.length, 2, "retried once without the switch");
+  assert.equal(sent[1].reasoning, undefined);
+  assert.ok(sent[1].max_tokens > 2000, "room to think and still answer");
+  let out = "";
+  await stream({ ai, job: "debrief", system: "s", user: "u", maxTokens: 900, fetchImpl, onText: (t) => { out += t; } });
+  assert.equal(out, "Debrief", "reasoning text never reaches the page");
+  assert.equal(sent.length, 3, "the model is remembered, so no second failed call");
+
+  const other = { ...ai, live: { provider: "openrouter", model: "a/plain" } };
+  await complete({ ai: other, job: "live", system: "s", user: "u", fetchImpl: async (u, init) => { sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ choices: [{ message: { content: "x" } }] }), { status: 200 }); } });
+  assert.deepEqual(sent.at(-1).reasoning, { enabled: false });
+});
