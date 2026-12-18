@@ -441,7 +441,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         } catch { web = null; }
       }
       const prompt = prepUser({ advert, cv, extra, company, web });
-      const text = await complete({ ai: config.ai, job: "debrief", system: PREP_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 3500, fetchImpl, onUsage: track("prep", user) });
+      const text = await complete({ ai: config.ai, job: "debrief", system: PREP_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 4500, fetchImpl, onUsage: track("prep", user) });
       const out = parseJsonReply(text);
       if (!out || !out.brief) throw new HttpError(502, "Couldn't put the prep together. Try again.");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
@@ -503,7 +503,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
       const text = await complete({ ai: config.ai, job: "debrief", system: TRICKY_SYSTEM,
         user: withFiles(trickyUser({ situation, who: body.who, want: body.want, worry: body.worry, extra: textDocs(body.docs) }), parts),
-        plugins: parts.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 2500, fetchImpl, onUsage: track("tricky", user) });
+        plugins: parts.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 3000, fetchImpl, onUsage: track("tricky", user) });
       const out = parseJsonReply(text);
       if (!out || !out.brief) throw new HttpError(502, "Couldn't put the prep together. Try again.");
       useAllowance(user, "tricky");

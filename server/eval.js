@@ -16,12 +16,12 @@ The "ideal" note says what a great answer would do; other good answers are fine 
 Reply with JSON only: {"score": 1-10, "flaw": "the main weakness in under 12 words, or empty"}`;
 
 const judgeUser = (c, out) => `Task given to the AI:
-${String(c.user).slice(0, 6000)}
+${String(c.user).slice(0, 8000)}
 
 What a great answer would do: ${c.ideal || "be genuinely useful"}
 
 The AI's output:
-${String(out).slice(0, 6000)}`;
+${String(out).slice(0, 24000)}`;
 
 // Run promises with a cap on how many are in flight.
 async function pool(items, limit, fn) {
@@ -71,7 +71,7 @@ export async function runEval({ config, fetchImpl, cases, models, judge }) {
     const jobs = results.flatMap((r, i) => (r.err ? [] : JUDGES.map((j) => ({ i, j }))));
     await pool(jobs, 12, async ({ i, j }) => {
       const r = results[i];
-      if (!r.readable) { (r.scores ||= {})[j] = 1; return; }
+      if (!r.readable) { (r.scores ||= {})[j] = 1; (r.flaws ||= []).push("unreadable: " + String(r.out).slice(-80)); return; }
       const ai = { ...config.ai, judge: { provider: "openrouter", model: j } };
       try {
         const o = parseJsonReply(await complete({ ai, job: "judge", system: JUDGE_SYSTEM, user: judgeUser(byId[r.case], r.out), maxTokens: 200, fetchImpl }));
