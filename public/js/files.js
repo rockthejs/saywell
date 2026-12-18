@@ -2,7 +2,7 @@
 // PDFs are passed on as base64 for the AI to read. Nothing is uploaded until they press the button.
 
 const MAX_BYTES = 8 * 1024 * 1024;
-export const ACCEPT = ".pdf,.docx,.txt,.md,.csv,.html,.htm,.rtf,application/pdf,text/plain";
+export const ACCEPT = ".pdf,.docx,.txt,.md,.csv,.html,.htm,.rtf,.png,.jpg,.jpeg,.webp,application/pdf,text/plain,image/png,image/jpeg,image/webp";
 
 export async function readContextFile(file) {
   if (file.size > MAX_BYTES) throw new Error(`${file.name} is over 8 MB.`);
@@ -11,7 +11,11 @@ export async function readContextFile(file) {
   if (ext === "pdf" || file.type === "application/pdf") {
     return { name, kind: "pdf", data: await toBase64(file), size: file.size };
   }
-  if (ext === "docx") return { name, kind: "text", text: await docxText(await file.arrayBuffer()), size: file.size };
+  if (/^image\/(png|jpeg|webp|gif)$/.test(file.type) || ["png", "jpg", "jpeg", "webp"].includes(ext)) {
+    return { name, kind: "image", ...(await shrinkImage(file)), size: file.size };
+  }
+  if (ext === "heic" || file.type === "image/heic") throw new Error(`${name}: take the screenshot as PNG or JPEG.`);
+    if (ext === "docx") return { name, kind: "text", text: await docxText(await file.arrayBuffer()), size: file.size };
   if (ext === "doc" || ext === "pages") throw new Error(`${name}: save it as .docx or PDF first.`);
   let text = await file.text();
   if (ext === "html" || ext === "htm") text = new DOMParser().parseFromString(text, "text/html").body.innerText;
@@ -19,11 +23,26 @@ export async function readContextFile(file) {
   return { name, kind: "text", text: text.trim(), size: file.size };
 }
 
+/** Screenshots can be huge; scale them to a readable size as JPEG to keep uploads and AI costs down. */
+async function shrinkImage(file, max = 1600) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const canvas = new OffscreenCanvas(w, h);
+    canvas.getContext("2d").drawImage(bmp, 0, 0, w, h);
+    const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.85 });
+    return { type: "image/jpeg", data: await toBase64(blob) };
+  } catch {
+    return { type: file.type || "image/png", data: await toBase64(file) };
+  }
+}
+
 function toBase64(file) {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
-    r.onerror = () => reject(new Error(`Couldn't read ${file.name}.`));
+    r.onerror = () => reject(new Error(`Couldn't read ${file.name || "that file"}.`));
     r.readAsDataURL(file);
   });
 }
@@ -75,6 +94,7 @@ async function unzipEntry(bytes, wanted) {
 export function splitFiles(files) {
   return {
     docs: files.filter((f) => f.kind === "text").map((f) => ({ name: f.name, text: f.text })),
-    pdfs: files.filter((f) => f.kind === "pdf").map((f) => ({ name: f.name, data: f.data }))
+    pdfs: files.filter((f) => f.kind === "pdf").map((f) => ({ name: f.name, data: f.data })),
+    images: files.filter((f) => f.kind === "image").map((f) => ({ name: f.name, type: f.type, data: f.data }))
   };
 }

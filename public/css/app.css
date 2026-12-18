@@ -240,3 +240,26 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .prep-q .story { font-size: 14px; }
 .prep-news { display: grid; gap: 8px; }
 .prep-src { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
+
+/* Pro modes: tricky conversations and dating messages */
+.pro-tag { font: 600 9px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; padding: 3px 5px; border-radius: 6px; background: #f5c451; color: #121414; margin-left: 4px; vertical-align: 1px; }
+.no-pro .pro-mode { opacity: .55; }
+.pro-lock { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--paper); border: 1px solid var(--rule); font-size: 14px; }
+.pro-lock .btn { white-space: nowrap; }
+.pro-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pro-fields:disabled { opacity: .5; pointer-events: none; }
+#afMode { flex-wrap: wrap; }
+.setup-grid.solo { grid-template-columns: minmax(0, 760px); }
+.setup-grid.solo > .stack:not(#briefForm) { display: none; }
+.setup-grid.solo #briefForm > :not(#autofill) { display: none; }
+.dating-sheet { display: grid; gap: 10px; margin-top: 6px; }
+.dating-sheet .read { font-size: 14px; color: var(--muted); }
+.reply-card { border: 1px solid var(--rule); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; background: var(--card, transparent); }
+.reply-card .rc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.reply-card .rc-style { font: 500 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.reply-card .rc-text { font-size: 16px; line-height: 1.45; white-space: pre-wrap; }
+.reply-card .rc-why { font-size: 13px; color: var(--muted); }
+.reply-card.ask { border-color: var(--insert); background: var(--insert-wash); }
+.pushback { display: grid; gap: 8px; }
+.pushback div { border-top: 1px solid var(--rule); padding-top: 8px; display: grid; gap: 2px; }
+.pushback .they { color: var(--muted); font-size: 14px; }

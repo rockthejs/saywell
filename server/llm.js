@@ -94,9 +94,14 @@ function openaiRequest(ai, provider, model, system, user, maxTokens, stream, plu
 
 function anthropicContent(user) {
   if (!Array.isArray(user)) return user;
-  return user.map((p) => p.type === "file"
-    ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: String(p.file.file_data).replace(/^data:[^,]*,/, "") } }
-    : { type: "text", text: p.text });
+  return user.map((p) => {
+    if (p.type === "file") return { type: "document", source: { type: "base64", media_type: "application/pdf", data: String(p.file.file_data).replace(/^data:[^,]*,/, "") } };
+    if (p.type === "image_url") {
+      const m = String(p.image_url.url).match(/^data:([^;]+);base64,(.*)$/);
+      return { type: "image", source: { type: "base64", media_type: m ? m[1] : "image/jpeg", data: m ? m[2] : "" } };
+    }
+    return { type: "text", text: p.text };
+  });
 }
 function anthropicRequest(ai, model, system, user, maxTokens, stream) {
   return {

@@ -36,7 +36,7 @@
         <span class="eyebrow">Saywell Live</span>
         <h1 style="font-size:clamp(34px,4.6vw,54px);margin-top:10px">Brief your adviser, then start the meeting.</h1>
       </div>
-      <div class="setup-grid">
+      <div class="setup-grid" id="setupGrid">
         <form class="panel stack" id="briefForm" novalidate>
           <div class="field" id="titleField" hidden><label for="meetingTitle">Meeting name</label>
             <input type="text" id="meetingTitle" placeholder="Acme pilot pitch">
@@ -47,6 +47,8 @@
               <div class="seg" id="afMode" role="group" aria-label="What are you preparing for?">
                 <button type="button" data-m="meeting" aria-pressed="true">Meeting</button>
                 <button type="button" data-m="interview" aria-pressed="false">Job interview</button>
+                <button type="button" data-m="tricky" aria-pressed="false" class="pro-mode">Tricky talk <span class="pro-tag">Pro</span></button>
+                <button type="button" data-m="dating" aria-pressed="false" class="pro-mode">Dating <span class="pro-tag">Pro</span></button>
               </div>
             </div>
 
@@ -80,10 +82,51 @@
                 <span class="note" id="prepNote" aria-live="polite">Takes about half a minute.</span>
               </div>
             </div>
+
+            <div id="afTricky" class="stack" style="gap:10px" hidden>
+              <div class="pro-lock" hidden><strong>Tricky conversations are part of Pro.</strong> Prep for a pay rise, hard feedback, a dispute or a difficult personal talk, then get live help during it. <a class="btn" href="#account">See plans</a></div>
+              <fieldset class="pro-fields stack" style="gap:10px">
+                <div class="field"><label for="trSituation">What's the situation?</label>
+                  <textarea id="trSituation" rows="4" placeholder="I want to ask my manager for a pay rise. I've taken on the team lead work since March but my salary hasn't changed in two years."></textarea></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                  <div class="field"><label for="trWho">Who is it with?</label><input type="text" id="trWho" placeholder="Sarah, my manager"></div>
+                  <div class="field"><label for="trWant">What do you want?</label><input type="text" id="trWant" placeholder="£48k from April, or a review date"></div>
+                </div>
+                <div class="field"><label for="trWorry">What are you worried they'll say?</label><input type="text" id="trWorry" placeholder="There's no budget this year"></div>
+                <div class="drop" data-drop="tricky"><input type="file" id="trFiles" multiple hidden>
+                  <button class="btn ghost" type="button" data-pick="trFiles">Add files</button><span class="note">Emails, contracts, screenshots.</span><ul class="file-chips" id="trFileList"></ul></div>
+                <div class="autofill-row">
+                  <button class="btn" type="button" id="trBtn">Prepare me</button>
+                  <span class="note" id="trNote" aria-live="polite">You'll get an opening line, their likely pushback and your limits. The brief fills in for live help during the conversation.</span>
+                </div>
+              </fieldset>
+            </div>
+
+            <div id="afDating" class="stack" style="gap:10px" hidden>
+              <div class="pro-lock" hidden><strong>Dating messages are part of Pro.</strong> Add screenshots of a match's profile and your chat, and get three replies that sound like you, plus when and how to ask them out. <a class="btn" href="#account">See plans</a></div>
+              <fieldset class="pro-fields stack" style="gap:10px">
+                <div class="field"><label for="dtChat">Your chat so far</label>
+                  <textarea id="dtChat" rows="4" placeholder="Paste the messages, or add screenshots of the chat and their profile below."></textarea></div>
+                <div class="drop" data-drop="dating"><input type="file" id="dtFiles" multiple hidden>
+                  <button class="btn ghost" type="button" data-pick="dtFiles">Add screenshots</button><span class="note">Their profile and the chat. Or drop them here.</span><ul class="file-chips" id="dtFileList"></ul></div>
+                <div class="field"><label for="dtProfile">Their profile <span class="muted">(optional)</span></label>
+                  <textarea id="dtProfile" rows="2" placeholder="Anything from their bio or prompts, if it's not in the screenshots."></textarea></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                  <div class="field"><label for="dtAim">What do you want?</label>
+                    <select id="dtAim"><option>Get to a first date</option><option>Keep the chat going</option><option>Restart a chat that went quiet</option><option>Reply to something tricky</option></select></div>
+                  <div class="field"><label for="dtAbout">About you <span class="muted">(optional)</span></label><input type="text" id="dtAbout" placeholder="Martial arts coach, songwriter, Manchester"></div>
+                </div>
+                <div class="autofill-row">
+                  <button class="btn" type="button" id="dtBtn">Write replies</button>
+                  <span class="note" id="dtNote" aria-live="polite">Screenshots are read and not kept.</span>
+                </div>
+              </fieldset>
+              <div class="dating-sheet" id="datingSheet" hidden></div>
+            </div>
           </div>
 
           <details class="prep-sheet panel" id="prepSheet" open hidden>
-            <summary><h3>Your interview prep</h3><button class="chip" type="button" id="prepCopy">Copy</button></summary>
+            <summary><h3 id="prepTitle">Your interview prep</h3><button class="chip" type="button" id="prepCopy">Copy</button></summary>
             <div id="prepBody"></div>
           </details>
           <div class="field"><label for="goal">What do you want from this meeting?</label>

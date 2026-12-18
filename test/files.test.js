@@ -11,5 +11,5 @@ test("Word files are read in the browser without a library", async () => {
 
 test("files split into text docs and PDFs for the server", () => {
   const out = splitFiles([{ name: "cv.docx", kind: "text", text: "hi" }, { name: "ad.pdf", kind: "pdf", data: "QUJD" }]);
-  assert.deepEqual(out, { docs: [{ name: "cv.docx", text: "hi" }], pdfs: [{ name: "ad.pdf", data: "QUJD" }] });
+  assert.deepEqual(out, { docs: [{ name: "cv.docx", text: "hi" }], pdfs: [{ name: "ad.pdf", data: "QUJD" }], images: [] });
 });

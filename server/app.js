@@ -8,7 +8,7 @@ import { complete, stream, notReady, parseJsonReply, webLookup } from "./llm.js"
 import { createClientEdition } from "./client.js";
 import { acceptWebSocket } from "./ws.js";
 import { attachSpeechSocket } from "./stt-server.js";
-import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser, BRIEF_SYSTEM, briefUser, PREP_SYSTEM, prepUser } from "./prompts.js";
+import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser, BRIEF_SYSTEM, briefUser, PREP_SYSTEM, prepUser, DATING_SYSTEM, datingUser, TRICKY_SYSTEM, trickyUser } from "./prompts.js";
 
 const PUBLIC = resolve("public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -97,7 +97,28 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       return { type: "file", file: { filename: String((f && f.name) || "document.pdf").slice(0, 80), file_data: `data:application/pdf;base64,${data}` } };
     });
   }
-  const withFiles = (text, pdfs) => (pdfs.length ? [{ type: "text", text }, ...pdfs] : text);
+  const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+  function imageParts(images, job) {
+    const list = Array.isArray(images) ? images.slice(0, 8) : [];
+    if (!list.length) return [];
+    const provider = config.ai[job] && config.ai[job].provider;
+    if (provider !== "openrouter" && provider !== "anthropic") throw new HttpError(400, "Screenshots can't be read on this server yet. Paste the text instead.");
+    let total = 0;
+    return list.map((f) => {
+      const type = String((f && f.type) || "image/jpeg").toLowerCase();
+      const data = String((f && f.data) || "").replace(/^data:[^,]*,/, "");
+      if (!IMAGE_TYPES.has(type) || !/^[A-Za-z0-9+/=]+$/.test(data)) throw new HttpError(400, "One of the images couldn't be read. Use PNG or JPEG screenshots.");
+      total += data.length * 0.75;
+      if (total > 8 * 1024 * 1024) throw new HttpError(413, "Those screenshots are too big together. Try fewer at once.");
+      return { type: "image_url", image_url: { url: `data:${type};base64,${data}` } };
+    });
+  }
+  const withFiles = (text, parts) => (parts.length ? [{ type: "text", text }, ...parts] : text);
+  // Pro-only features. Admins get them too, so they can be tried before billing is switched on.
+  const hasPro = (user) => Boolean(client) || planFor(user) !== "free" || (config.adminEmails || []).includes(user.email);
+  function requirePro(user, what) {
+    if (!hasPro(user)) throw new HttpError(402, `${what} is part of Pro. Upgrade in Account to use it.`);
+  }
 
   async function readJson(req, limit) {
     const raw = await readBody(req, limit);
@@ -155,6 +176,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       paddle: { env: config.paddle.env, clientToken: config.paddle.clientToken, pricePro: config.paddle.pricePro, priceTeam: config.paddle.priceTeam },
       appName: config.appName,
       isAdmin: (config.adminEmails || []).includes(user.email),
+      pro: hasPro(user),
       userId: user.id
     };
   }
@@ -289,13 +311,13 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const user = requireUser(req);
       const body = await readJson(req, UPLOAD_LIMIT);
       const docs = textDocs(body.docs);
-      const pdfs = pdfParts(body.pdfs, "live");
+      const pdfs = [...pdfParts(body.pdfs, "live"), ...imageParts(body.images, "live")];
       const pasted = [String(body.pasted || "").trim(), docs].filter(Boolean).join("\n\n");
       if (pasted.length < 15 && !pdfs.length) throw new HttpError(400, "Paste a bit more, or add a file: an invite, an email or a description works well.");
       if (!allow(`brief:${user.id}`, 20, 60 * 60000)) throw new HttpError(429, "That's a lot of briefs this hour. Try again later.");
       if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
       const prompt = briefUser({ pasted: pasted || "(see the attached files)", current: body.current || {} });
-      const text = await complete({ ai: config.ai, job: "live", system: BRIEF_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.length ? PDF_PLUGIN : undefined, maxTokens: 1600, fetchImpl, onUsage: track("brief") });
+      const text = await complete({ ai: config.ai, job: "live", system: BRIEF_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 1600, fetchImpl, onUsage: track("brief") });
       const out = parseJsonReply(text);
       if (!out) throw new HttpError(502, "Couldn't make a brief from that. Try pasting it again.");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
@@ -310,7 +332,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const advert = [String(body.advert || "").trim(), textDocs(body.advertDocs)].filter(Boolean).join("\n\n");
       const cv = [String(body.cv || "").trim(), textDocs(body.cvDocs)].filter(Boolean).join("\n\n");
       const extra = textDocs(body.docs);
-      const pdfs = pdfParts(body.pdfs, "debrief");
+      const pdfs = [...pdfParts(body.pdfs, "debrief"), ...imageParts(body.images, "debrief")];
       if (advert.length < 40 && !pdfs.length) throw new HttpError(400, "Add the job advert: paste it or add the file.");
       if (cv.length < 40 && !pdfs.length) throw new HttpError(400, "Add your CV: paste it or add the file.");
       if (!allow(`prep:${user.id}`, 6, 60 * 60000)) throw new HttpError(429, "That's a lot of interview prep this hour. Try again later.");
@@ -325,7 +347,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         } catch { web = null; }
       }
       const prompt = prepUser({ advert, cv, extra, company, web });
-      const text = await complete({ ai: config.ai, job: "debrief", system: PREP_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.length ? PDF_PLUGIN : undefined, maxTokens: 3500, fetchImpl, onUsage: track("prep") });
+      const text = await complete({ ai: config.ai, job: "debrief", system: PREP_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 3500, fetchImpl, onUsage: track("prep") });
       const out = parseJsonReply(text);
       if (!out || !out.brief) throw new HttpError(502, "Couldn't put the prep together. Try again.");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
@@ -339,6 +361,57 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         brief: { goal: t(b.goal, 1000), audience, notes: t(b.notes, 8000), ourSide: t(b.ourSide, 300), theirSide: t(b.theirSide, 300) },
         questions, news, askThem: (Array.isArray(out.askThem) ? out.askThem : []).slice(0, 4).map((x) => t(x, 300)).filter(Boolean),
         sources: web ? web.sources : [], searched: Boolean(web)
+      });
+    },
+
+    "POST /api/dating": async (req, res) => {
+      checkOrigin(req);
+      const user = requireUser(req);
+      requirePro(user, "Dating messages");
+      const body = await readJson(req, UPLOAD_LIMIT);
+      const images = imageParts(body.images, "debrief");
+      const chat = [String(body.chat || "").trim(), textDocs(body.docs)].filter(Boolean).join("\n\n");
+      const profile = String(body.profile || "").trim();
+      if (chat.length < 10 && profile.length < 10 && !images.length) throw new HttpError(400, "Paste the chat or add screenshots of it first.");
+      if (!allow(`dating:${user.id}`, 40, 60 * 60000)) throw new HttpError(429, "That's a lot of replies this hour. Try again later.");
+      if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
+      const text = await complete({ ai: config.ai, job: "debrief", system: DATING_SYSTEM,
+        user: withFiles(datingUser({ chat, profile, about: body.about, aim: body.aim }), images), maxTokens: 1200, fetchImpl, onUsage: track("dating") });
+      const out = parseJsonReply(text);
+      if (!out || !Array.isArray(out.replies)) throw new HttpError(502, "Couldn't write replies this time. Try again.");
+      const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
+      send(res, 200, {
+        read: t(out.read, 600),
+        replies: out.replies.slice(0, 3).map((r) => ({ style: t(r && r.style, 40), text: t(r && r.text, 400), why: t(r && r.why, 200) })).filter((r) => r.text),
+        askOut: { when: t(out.askOut && out.askOut.when, 200), text: t(out.askOut && out.askOut.text, 400) },
+        avoid: t(out.avoid, 200)
+      });
+    },
+
+    "POST /api/tricky": async (req, res) => {
+      checkOrigin(req);
+      const user = requireUser(req);
+      requirePro(user, "Tricky conversations");
+      const body = await readJson(req, UPLOAD_LIMIT);
+      const situation = String(body.situation || "").trim();
+      const parts = [...pdfParts(body.pdfs, "debrief"), ...imageParts(body.images, "debrief")];
+      if (situation.length < 20 && !parts.length) throw new HttpError(400, "Say a bit more about the situation first.");
+      if (!allow(`tricky:${user.id}`, 10, 60 * 60000)) throw new HttpError(429, "That's a lot of prep this hour. Try again later.");
+      if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
+      const text = await complete({ ai: config.ai, job: "debrief", system: TRICKY_SYSTEM,
+        user: withFiles(trickyUser({ situation, who: body.who, want: body.want, worry: body.worry, extra: textDocs(body.docs) }), parts),
+        plugins: parts.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 2500, fetchImpl, onUsage: track("tricky") });
+      const out = parseJsonReply(text);
+      if (!out || !out.brief) throw new HttpError(502, "Couldn't put the prep together. Try again.");
+      const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
+      const b = out.brief, l = out.limits || {};
+      send(res, 200, {
+        brief: { goal: t(b.goal, 1000), audience: ["non-technical", "mixed", "technical"].includes(b.audience) ? b.audience : "mixed", notes: t(b.notes, 8000), ourSide: t(b.ourSide, 300), theirSide: t(b.theirSide, 300) },
+        opening: t(out.opening, 600),
+        pushback: (Array.isArray(out.pushback) ? out.pushback : []).slice(0, 6).map((x) => ({ they: t(x && x.they, 300), you: t(x && x.you, 400) })).filter((x) => x.they),
+        limits: { aim: t(l.aim, 300), accept: t(l.accept, 300), walkAway: t(l.walkAway, 300) },
+        avoid: (Array.isArray(out.avoid) ? out.avoid : []).slice(0, 4).map((x) => t(x, 160)).filter(Boolean),
+        close: t(out.close, 400)
       });
     },
 

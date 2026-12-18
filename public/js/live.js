@@ -54,7 +54,7 @@ function fillBrief(b) {
   if ($("#rememberBrief").checked) store.set("brief", brief());
 }
 /* ---------- start from anything: pasted text and files fill in the brief ---------- */
-const ctxFiles = { afFiles: [], advertFiles: [], cvFiles: [] };
+const ctxFiles = { afFiles: [], advertFiles: [], cvFiles: [], trFiles: [], dtFiles: [] };
 const listFor = (key) => $("#" + key.replace("Files", "FileList"));
 const usable = (key) => ctxFiles[key].filter((f) => !f.error);
 
@@ -86,10 +86,20 @@ function wireDrops() {
     zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("over"); if (e.dataTransfer.files.length) addFiles(key, e.dataTransfer.files); });
   });
 }
+const AF_PANELS = { meeting: "#afMeeting", interview: "#afInterview", tricky: "#afTricky", dating: "#afDating" };
 function setAfMode(m) {
+  if (!AF_PANELS[m]) m = "meeting";
   $$("#afMode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
-  $("#afMeeting").hidden = m !== "meeting"; $("#afInterview").hidden = m !== "interview";
+  for (const [k, sel] of Object.entries(AF_PANELS)) $(sel).hidden = k !== m;
+  // Dating isn't a meeting, so the meeting settings step aside.
+  $("#setupGrid").classList.toggle("solo", m === "dating");
   store.set("afMode", m);
+}
+export function applyPro(me = account) {
+  const pro = Boolean(me && me.pro);
+  document.body.classList.toggle("no-pro", !pro);
+  $$(".pro-lock").forEach((el) => { el.hidden = pro; });
+  $$(".pro-fields").forEach((el) => { el.disabled = !pro; });
 }
 function flashBrief() {
   ["#goal", "#notes", "#ourSide", "#theirSide"].forEach((sel) => { const el = $(sel); el.classList.remove("just-filled"); void el.offsetWidth; el.classList.add("just-filled"); });
@@ -152,7 +162,7 @@ async function prepInterview() {
       company, advert, cv, advertDocs: a.docs, cvDocs: c.docs,
       pdfs: [...a.pdfs.map((p) => ({ ...p, name: `Job advert - ${p.name}` })), ...c.pdfs.map((p) => ({ ...p, name: `CV - ${p.name}` }))]
     });
-    prepBefore = before; lastPrep = { ...r, company };
+    prepBefore = before; lastPrep = { ...r, company, kind: "interview" };
     fillBrief(r.brief); flashBrief();
     renderPrep(lastPrep);
     $("#prepUndo").hidden = false;
@@ -164,6 +174,8 @@ async function prepInterview() {
 }
 
 function renderPrep(r) {
+  $("#prepTitle").textContent = r.kind === "tricky" ? "Your conversation prep" : "Your interview prep";
+  if (r.kind === "tricky") return renderTricky(r);
   const qs = (r.questions || []).map((q, i) => `<div class="prep-q"><b>${i + 1}. ${esc(q.q)}</b>${q.why ? `<span class="why">${esc(q.why)}</span>` : ""}
     ${q.story ? `<span class="story"><strong>Use:</strong> ${esc(q.story)}</span>` : ""}${q.points.length ? `<ol>${q.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>` : ""}</div>`).join("");
   const news = (r.news || []).map((n) => `<div><div>${n.date ? `<strong>${esc(n.date)}</strong> ` : ""}${esc(n.item)}</div>${n.use ? `<div class="use">${esc(n.use)}</div>` : ""}</div>`).join("");
@@ -175,11 +187,79 @@ function renderPrep(r) {
   $("#prepSheet").hidden = false; $("#prepSheet").open = true;
 }
 function prepText(r) {
+  if (r.kind === "tricky") return trickyText(r);
   const out = [`Interview prep${r.company ? `: ${r.company}` : ""}`, "", "Questions they'll probably ask"];
   (r.questions || []).forEach((q, i) => { out.push(`${i + 1}. ${q.q}`); if (q.story) out.push(`   Use: ${q.story}`); q.points.forEach((p, j) => out.push(`   ${j + 1}) ${p}`)); });
   if ((r.news || []).length) { out.push("", `Latest on ${r.company || "the company"}`); r.news.forEach((n) => out.push(`- ${n.date ? n.date + ": " : ""}${n.item}${n.use ? ` (${n.use})` : ""}`)); (r.sources || []).forEach((s) => out.push(`  ${s.title}: ${s.url}`)); }
   if ((r.askThem || []).length) { out.push("", "Questions to ask them"); r.askThem.forEach((x) => out.push(`- ${x}`)); }
   return out.join("\n");
+}
+
+/* ---------- tricky conversations (Pro) ---------- */
+async function trickyPrep() {
+  const note = $("#trNote"), btn = $("#trBtn");
+  const situation = $("#trSituation").value.trim();
+  const f = splitFiles(usable("trFiles"));
+  if (situation.length < 20 && !f.pdfs.length && !f.images.length) { note.textContent = "Say a bit more about the situation first."; $("#trSituation").focus(); return; }
+  btn.disabled = true; btn.textContent = "Preparing…"; note.textContent = "Working out what they'll say and how to answer…";
+  try {
+    const before = brief();
+    const r = await api("/api/tricky", { situation, who: $("#trWho").value.trim(), want: $("#trWant").value.trim(), worry: $("#trWorry").value.trim(), ...f });
+    prepBefore = before; lastPrep = { ...r, kind: "tricky" };
+    fillBrief(r.brief); flashBrief();
+    renderPrep(lastPrep);
+    note.textContent = "Done. Your prep is below, and the brief is filled in for live help during the conversation.";
+    $("#prepSheet").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) {
+    note.textContent = e.message || "Couldn't prepare that. Try again.";
+  } finally { btn.disabled = false; btn.textContent = "Prepare me"; }
+}
+function renderTricky(r) {
+  const l = r.limits || {};
+  $("#prepBody").innerHTML =
+    (r.opening ? `<h4>How to open</h4><div class="reply-card ask"><div class="rc-text">${esc(r.opening)}</div></div>` : "")
+    + ((r.pushback || []).length ? `<h4>What they might say</h4><div class="pushback">${r.pushback.map((p) => `<div><span class="they">They: ${esc(p.they)}</span><span>You: ${esc(p.you)}</span></div>`).join("")}</div>` : "")
+    + ((l.aim || l.accept || l.walkAway) ? `<h4>Your limits</h4><ul>${l.aim ? `<li><strong>Aim for:</strong> ${esc(l.aim)}</li>` : ""}${l.accept ? `<li><strong>Could accept:</strong> ${esc(l.accept)}</li>` : ""}${l.walkAway ? `<li><strong>Pause or walk away:</strong> ${esc(l.walkAway)}</li>` : ""}</ul>` : "")
+    + ((r.avoid || []).length ? `<h4>Avoid</h4><ul>${r.avoid.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "")
+    + (r.close ? `<h4>How to finish</h4><p>${esc(r.close)}</p>` : "");
+  $("#prepSheet").hidden = false; $("#prepSheet").open = true;
+}
+function trickyText(r) {
+  const l = r.limits || {}, out = ["Conversation prep", ""];
+  if (r.opening) out.push("How to open", r.opening, "");
+  if ((r.pushback || []).length) { out.push("What they might say"); r.pushback.forEach((p) => out.push(`- They: ${p.they}`, `  You: ${p.you}`)); out.push(""); }
+  if (l.aim || l.accept || l.walkAway) out.push("Your limits", `- Aim for: ${l.aim}`, `- Could accept: ${l.accept}`, `- Pause or walk away: ${l.walkAway}`, "");
+  if ((r.avoid || []).length) { out.push("Avoid"); r.avoid.forEach((x) => out.push(`- ${x}`)); out.push(""); }
+  if (r.close) out.push("How to finish", r.close);
+  return out.join("\n");
+}
+
+/* ---------- dating messages (Pro) ---------- */
+async function datingReplies() {
+  const note = $("#dtNote"), btn = $("#dtBtn");
+  const chat = $("#dtChat").value.trim(), profile = $("#dtProfile").value.trim();
+  const f = splitFiles(usable("dtFiles"));
+  if (chat.length < 10 && profile.length < 10 && !f.images.length) { note.textContent = "Paste the chat or add screenshots of it first."; $("#dtChat").focus(); return; }
+  store.set("datingAbout", $("#dtAbout").value.trim());
+  btn.disabled = true; btn.textContent = "Writing…"; note.textContent = f.images.length ? "Reading your screenshots…" : "Reading the chat…";
+  try {
+    const r = await api("/api/dating", { chat, profile, about: $("#dtAbout").value.trim(), aim: $("#dtAim").value, docs: f.docs, images: f.images });
+    renderDating(r);
+    note.textContent = "Pick one, make it yours, and send it from the app.";
+  } catch (e) {
+    note.textContent = e.message || "Couldn't write replies this time. Try again.";
+  } finally { btn.disabled = false; btn.textContent = "Write new replies"; }
+}
+function renderDating(r) {
+  const card = (label, text, why, cls = "") => `<div class="reply-card ${cls}"><div class="rc-head"><span class="rc-style">${esc(label)}</span>${text ? `<button class="chip" type="button" data-copy="${esc(text)}">Copy</button>` : ""}</div>${text ? `<div class="rc-text">${esc(text)}</div>` : ""}${why ? `<div class="rc-why">${esc(why)}</div>` : ""}</div>`;
+  const box = $("#datingSheet");
+  box.innerHTML = (r.read ? `<div class="read">${esc(r.read)}</div>` : "")
+    + (r.replies || []).map((x) => card(x.style || "Reply", x.text, x.why)).join("")
+    + (r.askOut && (r.askOut.text || r.askOut.when) ? card("Asking them out", r.askOut.text, r.askOut.when, "ask") : "")
+    + (r.avoid ? `<div class="read"><strong>Avoid:</strong> ${esc(r.avoid)}</div>` : "");
+  $$("button[data-copy]", box).forEach((b) => b.addEventListener("click", () => copyText(b.dataset.copy)));
+  box.hidden = false;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function drawBriefList(selected = "") {
@@ -241,6 +321,10 @@ export function initLive(me) {
   setAfMode(store.get("afMode", "meeting"));
   $$("#afMode button").forEach((b) => b.addEventListener("click", () => setAfMode(b.dataset.m)));
   $("#prepBtn").addEventListener("click", prepInterview);
+  $("#trBtn").addEventListener("click", trickyPrep);
+  $("#dtBtn").addEventListener("click", datingReplies);
+  $("#dtAbout").value = store.get("datingAbout", "");
+  applyPro(me);
   $("#prepUndo").addEventListener("click", () => {
     if (prepBefore) fillBrief(prepBefore);
     prepBefore = null; $("#prepUndo").hidden = true; $("#prepNote").textContent = "Put the brief back as it was. Your prep is still below.";

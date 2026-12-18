@@ -26,6 +26,8 @@ async function fakeFetch(url, init = {}) {
       } });
       return new Response(stream, { status: 200 });
     }
+    if (/dating-app messages/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ read: "They asked about your gym \u2014 pick that up.", replies: [{ style: "Playful", text: "Only if you promise not to tap out first", why: "Light" }, { style: "Curious", text: "Have you ever tried a martial art?", why: "Asks back" }, { style: "Towards a date", text: "Coffee near Ancoats on Saturday?", why: "Concrete" }], askOut: { when: "Now", text: "Coffee on Saturday?" }, avoid: "Long paragraphs" }) }], usage: { input_tokens: 1500, output_tokens: 200 } }), { status: 200 });
+    if (/hard conversation/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ brief: { goal: "A pay rise to £48k", audience: "non-technical", notes: "- Lead work since March", ourSide: "You", theirSide: "Sarah (manager)" }, opening: "I'd like to talk about my pay.", pushback: [{ they: "No budget", you: "Then can we agree a review date?" }], limits: { aim: "£48k", accept: "£45k plus review", walkAway: "No change and no date" }, avoid: ["Comparing to colleagues"], close: "Can we put a date in?" }) }], usage: { input_tokens: 800, output_tokens: 300 } }), { status: 200 });
     if (/prepare for a job interview/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ brief: { goal: "Get the Solutions Architect job at Acme.", audience: "technical", notes: "- Role: Solutions Architect", ourSide: "John", theirSide: "Interviewer (Acme)" }, questions: [{ q: "Tell me about a hard deployment.", why: "Core of the role.", story: "Rendersafe local AI rollout", points: ["Air-gapped", "Two weeks", "Zero data leaves"] }], news: [], askThem: ["What does success look like in six months?"] }) }], usage: { input_tokens: 3000, output_tokens: 600 } }), { status: 200 });
     if (/prepare a brief/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: '{"goal":"Follow the Q&A and get questions to ask.","audience":"wizards","notes":"- Tim Ferriss Q&A, chapters 00:32 to 01:19:24\\n- Leopold Aschenbrenner at 02:50","ourSide":"You (listening)","theirSide":"Tim Ferriss \u2014 host"}' }], usage: { input_tokens: 700, output_tokens: 80 } }), { status: 200 });
     if (/running summary/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: '{"points":["Gibb built ResalePal for $20 and reached $8K a month.","A KSL news segment grew it 500% in two weeks."],"terms":[{"term":"ResalePal","kind":"product"},{"term":"KSL","kind":"company"},{"term":"Zebra","kind":"other"}]}' }], usage: { input_tokens: 500, output_tokens: 60 } }), { status: 200 });
@@ -134,6 +136,25 @@ test("live session: token, advise, debrief, and nothing logged", async () => {
   const sentPdf = JSON.parse(calls[beforePdf].body);
   assert.equal(sentPdf.messages[0].content[1].type, "document");
   assert.equal((await api("POST", "/api/brief", { pdfs: [{ name: "x.pdf", data: "not base64!!" }] })).status, 400);
+
+  // Pro modes: locked for free users, open for admins (so they can be tried before billing is live).
+  assert.equal((await api("POST", "/api/dating", { chat: "hey, what do you do for fun?" })).status, 402);
+  assert.equal((await api("POST", "/api/tricky", { situation: "Asking my manager for a pay rise after a year of extra work." })).status, 402);
+  assert.equal((await api("GET", "/api/me")).json.pro, false);
+  config.adminEmails = ["john@example.com"];
+  assert.equal((await api("GET", "/api/me")).json.pro, true);
+  const nCalls = calls.length;
+  const dating = await api("POST", "/api/dating", { chat: "Them: you run a gym?", images: [{ name: "chat.jpg", type: "image/jpeg", data: Buffer.from("fakejpeg").toString("base64") }] });
+  assert.equal(dating.status, 200);
+  assert.equal(dating.json.replies.length, 3);
+  assert.match(dating.json.read, /gym, pick that up/, "no em dashes");
+  assert.equal(JSON.parse(calls[nCalls].body).messages[0].content[1].type, "image", "screenshots reach the model as images");
+  assert.equal((await api("POST", "/api/dating", { images: [{ type: "image/svg+xml", data: "PHN2Zz4=" }] })).status, 400);
+  const tricky = await api("POST", "/api/tricky", { situation: "Asking my manager for a pay rise after a year of extra work.", want: "£48k" });
+  assert.equal(tricky.status, 200);
+  assert.equal(tricky.json.limits.walkAway, "No change and no date");
+  assert.equal(tricky.json.brief.theirSide, "Sarah (manager)");
+  config.adminEmails = [];
 
   // Running summary: terms that aren't in the points are dropped, so every highlight has something to click.
   const sum = await api("POST", "/api/summary", { sessionId: s.json.id, brief: { goal: "learn" }, previous: null, recent: "00:10 Them: Gibb built ResalePal NIGHTJAR" });
