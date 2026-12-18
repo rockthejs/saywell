@@ -49,7 +49,7 @@ function renderAccount() {
     const div = document.createElement("div");
     div.className = "plan-card " + key + (current ? " current" : "");
     div.innerHTML = `<div class="plan-top"><h3>${key === "pro" ? '<span class="strike">Free</span> ' : ""}${p.name}</h3>${current ? '<span class="plan-flag">Your plan</span>' : key === "pro" ? '<span class="plan-flag">Everything unlocked</span>' : ""}</div>
-      <div class="price">${p.price}<small> ${p.per || "forever"}</small></div>${p.yearly ? `<p class="price-alt">or ${p.yearly} a year, about £10 a month</p>` : ""}
+      <div class="price">${p.price}<small> ${p.per || "forever"}</small></div>${p.yearly ? `<p class="price-alt">or ${p.yearly} a year, just £10 a month</p>` : ""}
       <ul>${p.bullets.map((b) => `<li>${tick}<span>${esc(b)}</span></li>`).join("")}</ul>`;
     if (key === "pro") {
       const foot = document.createElement("div"); foot.className = "plan-foot";
