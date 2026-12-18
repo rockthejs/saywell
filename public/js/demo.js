@@ -16,8 +16,8 @@ const SCENES = [
     beats: [
       { who: "them", say: "I hear you. But honestly, there's no budget for rises this year." },
       { card: { kind: "Pushback", tone: "strike", text: "You expected this. Don't drop the ask. Agree what the role's worth now, and when it can start.", why: "From your prep: their likely pushback" } },
-      { who: "you", say: "I understand budgets are tight. I've been leading the team since March, so could we agree the number now and start it in April, when the new budget opens?" },
-      { who: "them", say: "That's fair. Leave it with me and I'll take it to finance." }
+      { who: "you", say: "I understand budgets are tight. I've been leading the team since March, so could we agree £48k now, starting in April when the new budget opens?" },
+      { who: "them", say: "£48k from April. I can back that, and I'll put it to finance this week." }
     ]
   },
   {
