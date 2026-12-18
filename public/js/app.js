@@ -1,5 +1,5 @@
 // App shell: one account, several tools.
-import { api, $, $$, esc, toast } from "./api.js";
+import { api, $, $$, esc, toast, store } from "./api.js";
 import { initLive, usageLine } from "./live.js";
 import { initDictate, usage as dictateUsage } from "./dictate.js";
 import { initMeetings, showMeetings } from "./meetings.js";
@@ -13,11 +13,13 @@ const PLAN_COPY = {
 
 function route() {
   const tab = (location.hash || "#live").slice(1);
-  const views = ["live", "dictate", "account"].concat(me.isManager ? ["meetings"] : []);
+  const views = ["live", "dictate", "account"].concat(me.isManager ? ["meetings"] : [], me.edition === "client" ? [] : ["data"]);
   const view = views.includes(tab) ? tab : "live";
-  for (const v of ["live", "dictate", "account", "meetings"]) $(`#view-${v}`).hidden = v !== view;
+  for (const v of ["live", "dictate", "account", "meetings", "data"]) { const el = $(`#view-${v}`); if (el) el.hidden = v !== view; }
   if (view === "meetings") showMeetings();
-  $$(".tabs a").forEach((a) => a.setAttribute("aria-current", a.dataset.tab === view ? "page" : "false"));
+  const tabFor = view === "data" ? "account" : view;
+  $$(".tabs a").forEach((a) => a.setAttribute("aria-current", a.dataset.tab === tabFor ? "page" : "false"));
+  window.scrollTo(0, 0);
   if (view === "account") renderAccount();
 }
 
@@ -89,6 +91,8 @@ async function afterCheckout() {
 }
 
 function refresh() {
+  $("#whoEmail").textContent = me.email || "";
+  $("#whoAv").textContent = (me.email || "?").trim()[0].toUpperCase();
   if (me.edition === "client") {
     $("#planBadge").textContent = me.isManager ? "Management" : "Team";
     $("#planBadge").className = "badge pro";
@@ -119,11 +123,17 @@ async function boot() {
     catch (e) { $("#billMsg").className = "msg err"; $("#billMsg").textContent = e.message; }
   });
   $("#signOut").addEventListener("click", async () => { await api("/api/auth/logout", {}); location.href = "/"; });
-  $("#deleteAcct").addEventListener("click", () => { $("#deleteConfirm").hidden = false; });
-  $("#deleteNo").addEventListener("click", () => { $("#deleteConfirm").hidden = true; });
+  // Deleting an account lives on its own page and needs DELETE typed, so it can't happen by accident.
+  $("#deleteType").addEventListener("input", (e) => { $("#deleteYes").disabled = e.target.value.trim().toUpperCase() !== "DELETE"; });
   $("#deleteYes").addEventListener("click", async () => {
+    $("#deleteYes").disabled = true;
     try { await api("/api/account", undefined, "DELETE"); location.href = "/?deleted=1"; }
-    catch (e) { $("#deleteConfirm").hidden = true; $("#billMsg").className = "msg err"; $("#billMsg").textContent = e.message; }
+    catch (e) { $("#deleteMsg").className = "msg err"; $("#deleteMsg").textContent = e.message; $("#deleteYes").disabled = false; }
+  });
+  $("#clearDevice").addEventListener("click", () => {
+    if (!confirm("Clear your conversation history, saved briefs and remembered CV from this browser?")) return;
+    for (const k of ["history", "cv", "briefs", "brief", "datingAbout"]) store.del(k);
+    $("#deviceMsg").className = "msg ok"; $("#deviceMsg").textContent = "Cleared from this browser.";
   });
 }
 

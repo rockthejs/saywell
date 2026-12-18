@@ -24,7 +24,10 @@
       <a href="#meetings" data-tab="meetings" hidden>Meetings</a>
       <a href="#account" data-tab="account">Account</a>
     </nav>
-    <span class="badge" id="planBadge">Free</span>
+    <a class="who" id="who" href="#account" title="Signed in. Open your account.">
+      <span class="who-av" id="whoAv" aria-hidden="true"></span>
+      <span class="who-txt"><span class="who-email" id="whoEmail"></span><span class="badge" id="planBadge">Free</span></span>
+    </a>
   </header>
 
   <!-- ================= LIVE: meeting advisor ================= -->
@@ -41,37 +44,13 @@
           <h1>What's <span class="strike">worrying you</span> coming up?</h1>
           <p class="lede">Pick one. Saywell helps you prepare, stays with you while it happens, and tells you how it went.</p>
         </div>
-        <div class="tiles" id="tiles">
-          <button type="button" class="tile" data-c="meeting">
-            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-meeting"/></svg><b>Meeting</b></span>
-            <span class="redline"><del>Let me get back to you on pricing.</del><ins>It's £18k fixed. You only pay the second half if we hit the target.</ins></span>
-            <span class="t-sub">Calls, pitches and catch-ups. Live cards over your call.</span>
-          </button>
-          <button type="button" class="tile" data-c="interview">
-            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-interview"/></svg><b>Job interview</b></span>
-            <span class="redline"><del>Um, I'm a real team player.</del><ins>I got 40 people using a new system in three weeks.</ins></span>
-            <span class="t-sub">The questions you'll get, answered from your CV, plus the company's latest news.</span>
-          </button>
-          <button type="button" class="tile pro-mode" data-c="tricky">
-            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-tricky"/></svg><b>Tricky talk <span class="pro-tag">Pro</span></b></span>
-            <span class="redline"><del>Sorry, it's probably nothing, but…</del><ins>I'd like to talk about my pay. I've led the team since March.</ins></span>
-            <span class="t-sub">A pay rise, hard feedback, a dispute. Your opening, their pushback, your limits.</span>
-          </button>
-          <button type="button" class="tile pro-mode" data-c="dating">
-            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-dating"/></svg><b>Dating <span class="pro-tag">Pro</span></b></span>
-            <span class="redline"><del>hey</del><ins>Okay, I have to ask. What did the geese do to you?</ins></span>
-            <span class="t-sub">Replies that sound like you, chat temperature and your texting score.</span>
-          </button>
-          <button type="button" class="tile" data-c="listen">
-            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-listen"/></svg><b>Listen and learn</b></span>
-            <span class="redline"><del>Wait, who's that again?</del><ins>Tap any name for who they are and a question worth asking.</ins></span>
-            <span class="t-sub">Podcasts, talks and lectures, with the key ideas written up after.</span>
-          </button>
-          <a class="tile quiet" href="#dictate">
-            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-dictate"/></svg><b>Dictate</b></span>
-            <span class="redline"><del>so basically what I'm trying to say is, um</del><ins>Here's the plan in three points.</ins></span>
-            <span class="t-sub">Writing, not talking? Say it messy, copy it clean.</span>
-          </a>
+        <div class="tiles opts" id="tiles">
+          <button type="button" class="tile opt" data-c="meeting"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-meeting"/></svg><b>Meeting</b><span class="t-sub">Live help on a call</span><span class="t-go" aria-hidden="true">→</span></button>
+          <button type="button" class="tile opt" data-c="interview"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-interview"/></svg><b>Job interview</b><span class="t-sub">Prep, then live help</span><span class="t-go" aria-hidden="true">→</span></button>
+          <button type="button" class="tile opt pro-mode" data-c="tricky"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-tricky"/></svg><b>Tricky talk <span class="pro-tag">Pro</span></b><span class="t-sub">Pay, feedback, disputes</span><span class="t-go" aria-hidden="true">→</span></button>
+          <button type="button" class="tile opt pro-mode" data-c="dating"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-dating"/></svg><b>Dating <span class="pro-tag">Pro</span></b><span class="t-sub">Replies and your score</span><span class="t-go" aria-hidden="true">→</span></button>
+          <button type="button" class="tile opt" data-c="listen"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-listen"/></svg><b>Listen and learn</b><span class="t-sub">Podcasts and talks</span><span class="t-go" aria-hidden="true">→</span></button>
+          <a class="tile opt quiet" href="#dictate"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-dictate"/></svg><b>Dictate</b><span class="t-sub">Speak, get clean text</span><span class="t-go" aria-hidden="true">→</span></a>
         </div>
         <section class="history" id="history" hidden>
           <div class="hist-head"><h3>Your conversations</h3><span class="note" style="margin:0">Kept in this browser only. Nothing here is on our servers.</span></div>
@@ -373,6 +352,19 @@
   </main>
 
   <!-- ================= ACCOUNT ================= -->
+  <main id="view-data" hidden>
+    <div style="margin:8px 0 22px"><a class="link-back" href="#account">← Account</a><h1 style="font-size:clamp(34px,4.6vw,54px);margin:14px 0 8px">Your data</h1><p class="muted" style="margin:0">What Saywell keeps, and how to remove it.</p></div>
+    <div class="stack" style="max-width:720px">
+      <div class="panel"><h3>On our servers</h3><p style="margin:0">Your email, your plan, and how many conversations and minutes you've used each month. Never audio, transcripts, notes or anything you say. Payments are handled by Paddle, which keeps its own records for tax.</p></div>
+      <div class="panel"><h3>On this device</h3><p style="margin:0 0 12px">Your conversation history, saved briefs and a CV if you chose to remember it are kept in this browser only.</p><button class="btn ghost" type="button" id="clearDevice">Clear everything on this device</button><div class="msg" id="deviceMsg" role="status"></div></div>
+      <div class="panel danger-zone"><h3>Delete your account</h3>
+        <p style="margin:0 0 12px">This removes your email and usage from our servers straight away and signs you out. It can't be undone. If you're on Pro, cancel in Manage billing first.</p>
+        <label class="label" for="deleteType">Type DELETE to confirm</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><input type="text" id="deleteType" autocomplete="off" style="max-width:220px"><button class="btn red" type="button" id="deleteYes" disabled>Delete my account</button></div>
+        <div class="msg" id="deleteMsg" role="status"></div></div>
+    </div>
+  </main>
+
   <main id="view-account" hidden>
     <div style="margin:8px 0 22px"><span class="eyebrow">Account</span><h1 style="font-size:clamp(34px,4.6vw,54px);margin:10px 0 8px">Your account</h1><p class="muted" style="margin:0" id="acctEmail"></p></div>
     <div class="stack">
@@ -384,13 +376,9 @@
       <div class="panel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
         <button class="btn ghost" type="button" id="manageBilling" hidden>Manage billing and invoices</button>
         <button class="btn ghost" type="button" id="signOut">Sign out</button>
-        <button class="btn ghost" type="button" id="deleteAcct" style="margin-left:auto;color:var(--strike)">Delete account</button>
+        <a class="link-back" href="#data" style="margin-left:auto">Your data and deleting your account →</a>
       </div>
-      <div class="panel" id="deleteConfirm" hidden>
-        <p style="margin-top:0">Delete your account? This removes your email and usage history. There are no meetings to delete because we never kept any.</p>
-        <button class="btn red" type="button" id="deleteYes">Yes, delete it</button>
-        <button class="btn ghost" type="button" id="deleteNo">Keep my account</button>
-      </div>
+
     </div>
   </main>
 
