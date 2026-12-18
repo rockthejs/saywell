@@ -52,6 +52,27 @@ function fillBrief(b) {
   $("#ourSide").value = b.ourSide || ""; $("#theirSide").value = b.theirSide || "";
   if ($("#rememberBrief").checked) store.set("brief", brief());
 }
+/* ---------- paste anything: Saywell fills in the brief ---------- */
+let briefBefore = null;
+async function autoBrief() {
+  const pasted = $("#briefPaste").value.trim(), note = $("#briefFillNote"), btn = $("#briefFill");
+  if (!pasted) { note.textContent = "Paste something first: an invite, an email or a description."; $("#briefPaste").focus(); return; }
+  if (/^https?:\/\/\S+$/.test(pasted)) { note.textContent = "Saywell can't open links yet. Copy the text from that page and paste it here."; return; }
+  btn.disabled = true; btn.textContent = "Filling in…"; note.textContent = "Reading what you pasted…";
+  try {
+    const before = brief();
+    const { brief: b } = await api("/api/brief", { pasted, current: before });
+    briefBefore = before;
+    fillBrief(b);
+    ["#goal", "#notes", "#ourSide", "#theirSide"].forEach((sel) => { const el = $(sel); el.classList.remove("just-filled"); void el.offsetWidth; el.classList.add("just-filled"); });
+    $("#briefUndo").hidden = false;
+    note.textContent = "Done. Check the brief below, then start.";
+    $("#goal").scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e) {
+    note.textContent = e.message || "Couldn't fill in the brief. Try again.";
+  } finally { btn.disabled = false; btn.textContent = "Fill in the brief"; }
+}
+
 function drawBriefList(selected = "") {
   const list = store.get("briefs", []);
   $("#briefList").innerHTML = `<option value="">${list.length ? "Saved briefs" : "No saved briefs yet"}</option>` +
@@ -106,6 +127,11 @@ export function initLive(me) {
     $("#goal").value = saved.goal || ""; $("#audience").value = saved.audience || "mixed"; $("#notes").value = saved.notes || "";
     $("#ourSide").value = saved.ourSide || ""; $("#theirSide").value = saved.theirSide || ""; $("#rememberBrief").checked = true;
   }
+  $("#briefFill").addEventListener("click", autoBrief);
+  $("#briefUndo").addEventListener("click", () => {
+    if (briefBefore) fillBrief(briefBefore);
+    briefBefore = null; $("#briefUndo").hidden = true; $("#briefFillNote").textContent = "Put back what was there before.";
+  });
   $("#rememberBrief").addEventListener("change", (e) => { if (!e.target.checked) store.del("brief"); else store.set("brief", brief()); });
   ["#goal", "#audience", "#notes", "#ourSide", "#theirSide"].forEach((s) => $(s).addEventListener("input", () => { if ($("#rememberBrief").checked) store.set("brief", brief()); }));
   initBriefLibrary();

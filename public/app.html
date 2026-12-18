@@ -41,6 +41,15 @@
           <div class="field" id="titleField" hidden><label for="meetingTitle">Meeting name</label>
             <input type="text" id="meetingTitle" placeholder="Acme pilot pitch">
             <span class="note" style="margin:0">Saved for management with the transcript and debrief. Deleted after 12 months unless management keeps it.</span></div>
+          <div class="autofill">
+            <label for="briefPaste">Start from anything</label>
+            <textarea id="briefPaste" rows="3" placeholder="Paste a calendar invite, an email thread, someone's profile or a podcast description. Saywell fills in the brief below."></textarea>
+            <div class="autofill-row">
+              <button class="btn" type="button" id="briefFill">Fill in the brief</button>
+              <button class="btn ghost" type="button" id="briefUndo" hidden>Undo</button>
+              <span class="note" id="briefFillNote" aria-live="polite">Adverts and small print are left out. Check it before you start.</span>
+            </div>
+          </div>
           <div class="field"><label for="goal">What do you want from this meeting?</label>
             <textarea id="goal" rows="2" placeholder="Agreement to take a six-week pilot to the board, with a price and start date."></textarea></div>
           <div class="field"><label for="audience">Who are you talking to?</label>

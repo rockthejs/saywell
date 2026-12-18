@@ -26,6 +26,7 @@ async function fakeFetch(url, init = {}) {
       } });
       return new Response(stream, { status: 200 });
     }
+    if (/prepare a brief/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: '{"goal":"Follow the Q&A and get questions to ask.","audience":"wizards","notes":"- Tim Ferriss Q&A, chapters 00:32 to 01:19:24\\n- Leopold Aschenbrenner at 02:50","ourSide":"You (listening)","theirSide":"Tim Ferriss \u2014 host"}' }], usage: { input_tokens: 700, output_tokens: 80 } }), { status: 200 });
     if (/running summary/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: '{"points":["Gibb built ResalePal for $20 and reached $8K a month.","A KSL news segment grew it 500% in two weeks."],"terms":[{"term":"ResalePal","kind":"product"},{"term":"KSL","kind":"company"},{"term":"Zebra","kind":"other"}]}' }], usage: { input_tokens: 500, output_tokens: 60 } }), { status: 200 });
     if (/explain a term/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: '{"what":"An app that prices items from a photo.","why":"It is the business being discussed.","ask":"What does each lookup cost you?"}' }], usage: { input_tokens: 400, output_tokens: 50 } }), { status: 200 });
     return new Response(JSON.stringify({ content: [{ type: "text", text: '{"show":true,"type":"answer","text":"Give the price: £18k fixed.","why":"Asked twice.","source":"Pilot price","confidence":0.9}' }], usage: { input_tokens: 900, output_tokens: 40 } }), { status: 200 });
@@ -108,6 +109,15 @@ test("live session: token, advise, debrief, and nothing logged", async () => {
   assert.equal(adv.json.card.type, "answer");
   const again = await api("POST", "/api/advise", { sessionId: s.json.id, brief: {}, transcript: "x", shown: [] });
   assert.equal(again.json.skipped, "rate", "rate limited per user");
+
+  // Paste anything: the brief comes back cleaned up, and the ads never reach the logs.
+  const fill = await api("POST", "/api/brief", { pasted: "Tim Ferriss Q&A. Use code NIGHTJAR for 20% off AG1. [02:50] Leopold Aschenbrenner", current: { goal: "" } });
+  assert.equal(fill.status, 200);
+  assert.equal(fill.json.brief.audience, "mixed", "unknown audience falls back");
+  assert.match(fill.json.brief.notes, /Leopold/);
+  assert.equal(fill.json.brief.theirSide, "Tim Ferriss, host", "no em dashes");
+  assert.equal((await api("POST", "/api/brief", { pasted: "hi" })).status, 400);
+  assert.equal((await api("POST", "/api/brief", { pasted: "x".repeat(30) }, { Origin: "https://evil.example" })).status, 403);
 
   // Running summary: terms that aren't in the points are dropped, so every highlight has something to click.
   const sum = await api("POST", "/api/summary", { sessionId: s.json.id, brief: { goal: "learn" }, previous: null, recent: "00:10 Them: Gibb built ResalePal NIGHTJAR" });

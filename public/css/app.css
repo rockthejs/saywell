@@ -196,3 +196,11 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .debrief .db-head:first-child { margin-top: 0; }
 .debrief .db-item { padding-left: 16px; text-indent: -12px; }
 .debrief .db-item::before { content: "• "; color: var(--muted); }
+
+/* Paste-anything brief */
+.autofill { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--insert-wash); border: 1px dashed var(--insert); }
+.autofill label { font-weight: 700; }
+.autofill-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.autofill-row .note { margin: 0; }
+.just-filled { animation: justFilled 1.6s ease-out; }
+@keyframes justFilled { from { box-shadow: 0 0 0 3px var(--insert); } to { box-shadow: 0 0 0 0 transparent; } }

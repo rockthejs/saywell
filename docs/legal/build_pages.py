@@ -174,6 +174,7 @@ We keep your email address, your plan and how much you've used Saywell. We never
 - **Speech on your device:** in Chrome and Edge, speech is usually turned into text by your own browser and never leaves your computer.
 - **Cloud speech:** if your browser can't do that, or you choose high accuracy, your audio goes from your browser to our speech provider, AssemblyAI, in the EU. It's transcribed and not kept.
 - **Cards and debriefs:** the text of the conversation, your brief and your notes are sent through OpenRouter, with zero data retention enforced, to an AI model hosted in Europe (for example Anthropic's Claude on Google Cloud or Amazon Web Services). They're processed and not kept, and not used to train models.
+- **Filling in a brief:** if you paste something into "Start from anything", that text goes the same way to fill in your brief. It isn't kept.
 - **Running summary and look-ups:** the same route writes the "So far" summary during a meeting. If you tap a highlighted term to learn more, the word or phrase you tapped (and nothing else from your meeting) is also searched on the web through OpenRouter's search partner, Exa, and the result is explained using your meeting for context.
 - **In your browser:** transcripts, cards and debriefs exist only in your browser tab. Closing the tab removes them. Briefs you choose to save stay in your browser, not on our servers.
 

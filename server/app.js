@@ -8,7 +8,7 @@ import { complete, stream, notReady, parseJsonReply, webLookup } from "./llm.js"
 import { createClientEdition } from "./client.js";
 import { acceptWebSocket } from "./ws.js";
 import { attachSpeechSocket } from "./stt-server.js";
-import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser } from "./prompts.js";
+import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser, BRIEF_SYSTEM, briefUser } from "./prompts.js";
 
 const PUBLIC = resolve("public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -257,6 +257,22 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         card.fromDocs = knowledge.some((k) => { const name = String(k.source || "").toLowerCase(); return name && (src.includes(name) || name.includes(src)); });
       }
       send(res, 200, { card, sources: knowledge.length });
+    },
+
+    "POST /api/brief": async (req, res) => {
+      checkOrigin(req);
+      const user = requireUser(req);
+      const body = await readJson(req, 96 * 1024);
+      const pasted = String(body.pasted || "").trim();
+      if (pasted.length < 15) throw new HttpError(400, "Paste a bit more: an invite, an email or a description works well.");
+      if (!allow(`brief:${user.id}`, 20, 60 * 60000)) throw new HttpError(429, "That's a lot of briefs this hour. Try again later.");
+      if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
+      const text = await complete({ ai: config.ai, job: "live", system: BRIEF_SYSTEM, user: briefUser({ pasted, current: body.current || {} }), maxTokens: 900, fetchImpl, onUsage: track("brief") });
+      const out = parseJsonReply(text);
+      if (!out) throw new HttpError(502, "Couldn't make a brief from that. Try pasting it again.");
+      const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
+      const audience = ["non-technical", "mixed", "technical"].includes(out.audience) ? out.audience : "mixed";
+      send(res, 200, { brief: { goal: t(out.goal, 1000), audience, notes: t(out.notes, 8000), ourSide: t(out.ourSide, 300), theirSide: t(out.theirSide, 300) } });
     },
 
     "POST /api/summary": async (req, res) => {
