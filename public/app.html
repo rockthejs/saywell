@@ -46,6 +46,13 @@
           <button type="button" class="tile pro-mode" data-c="dating"><span class="t-icon">💬</span><b>Dating <span class="pro-tag">Pro</span></b><span>Replies, chat temperature and your texting score</span></button>
           <button type="button" class="tile" data-c="listen"><span class="t-icon">🎧</span><b>Listen and learn</b><span>Podcasts, talks and lectures</span></button>
         </div>
+        <section class="history" id="history" hidden>
+          <div class="hist-head"><h3>Your conversations</h3><span class="note" style="margin:0">Kept in this browser only. Nothing here is on our servers.</span></div>
+          <ul class="hist-list" id="histList"></ul>
+          <div class="hist-foot"><label class="check" style="margin:0"><input type="checkbox" id="historyOn" checked> Keep a history on this device</label><button type="button" class="link-back" id="histClear">Clear all</button></div>
+        </section>
+        <dialog class="hist-dialog" id="histDialog"><div class="hist-body" id="histBody"></div>
+          <div class="hist-actions"><button class="btn" type="button" id="histCopy">Copy</button><button class="btn ghost" type="button" id="histDelete">Delete</button><button class="btn ghost" type="button" id="histClose">Close</button></div></dialog>
       </div>
       <div id="prepHead" hidden style="margin:4px 0 22px">
         <button type="button" class="link-back" id="backHome">← Something else</button>

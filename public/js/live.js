@@ -163,6 +163,7 @@ async function prepInterview() {
       pdfs: [...a.pdfs.map((p) => ({ ...p, name: `Job advert - ${p.name}` })), ...c.pdfs.map((p) => ({ ...p, name: `CV - ${p.name}` }))]
     });
     prepBefore = before; lastPrep = { ...r, company, kind: "interview" };
+    histSave({ title: company ? `Interview at ${company}` : "Job interview", prep: lastPrep });
     fillBrief(r.brief); flashBrief();
     renderPrep(lastPrep);
     $("#prepUndo").hidden = false;
@@ -206,6 +207,7 @@ async function trickyPrep() {
     const before = brief();
     const r = await api("/api/tricky", { situation, who: $("#trWho").value.trim(), want: $("#trWant").value.trim(), worry: $("#trWorry").value.trim(), ...f });
     prepBefore = before; lastPrep = { ...r, kind: "tricky" };
+    histSave({ title: $("#trWho").value.trim() ? `Talk with ${$("#trWho").value.trim()}` : histTitle("Tricky talk"), prep: lastPrep });
     fillBrief(r.brief); flashBrief();
     renderPrep(lastPrep);
     note.textContent = "Done. Your prep is below, and the brief is filled in for live help during the conversation.";
@@ -333,6 +335,7 @@ async function howYouDid() {
       stats: { share: M.mode === "call" ? e.share() : 0, questions: M.mode === "call" ? e.usQs : 0, cards: e.cards.length, moments: M.moments.length } });
     if (!r.score) { box.hidden = true; return; }
     M.score = r.score;
+    histSave({ score: r.score });
     const [title, words] = HYD_TITLE[kind];
     box.innerHTML = readouts({ score: r.score }).replace("Your texting score", "How you did").replace('id="shareScore"', 'id="shareHyd"');
     $("#shareHyd", box).addEventListener("click", () => shareCard({ score: r.score }, title, words));
@@ -351,6 +354,7 @@ function renderDating(r) {
   const sh = $("#shareScore", box); if (sh) sh.addEventListener("click", shareScore);
   box.hidden = false;
   drawSteps("dating-done");
+  histSave({ title: "Dating chat", dating: { read: r.read, replies: r.replies, askOut: r.askOut, temperature: r.temperature, score: r.score } });
   box.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -416,6 +420,19 @@ export function initLive(me) {
   $("#trBtn").addEventListener("click", trickyPrep);
   $$("#tiles .tile").forEach((t) => t.addEventListener("click", () => pickConvo(t.dataset.c)));
   $("#backHome").addEventListener("click", goHome);
+  $("#histClose").addEventListener("click", () => $("#histDialog").close());
+  $("#histCopy").addEventListener("click", () => { if (openHist) copyText(histText(openHist)); });
+  $("#histDelete").addEventListener("click", () => {
+    if (!openHist) return;
+    histWrite(histAll().filter((x) => x.id !== openHist.id)); openHist = null; $("#histDialog").close(); drawHistory();
+  });
+  $("#histClear").addEventListener("click", () => { if (confirm("Delete every conversation kept in this browser?")) { store.del("history"); drawHistory(); } });
+  $("#historyOn").addEventListener("change", (e) => {
+    store.set("historyOn", e.target.checked);
+    if (!e.target.checked && histAll().length && confirm("Also delete the conversations already kept in this browser?")) store.del("history");
+    drawHistory();
+  });
+  drawHistory();
   $("#dtBtn").addEventListener("click", datingReplies);
   $("#dtAbout").value = store.get("datingAbout", "");
   applyPro(me);
@@ -531,10 +548,85 @@ function drawSteps(state) {
     li.classList.toggle("done", i < at);
   });
 }
+/* ---------- your conversations: kept in this browser only ---------- */
+const HIST_ICON = { meeting: "💼", interview: "🎯", tricky: "🧭", dating: "💬", listen: "🎧" };
+let curHist = null, openHist = null;
+const histOn = () => store.get("historyOn", true) && !(account && account.edition === "client");
+const histAll = () => { const h = store.get("history", []); return Array.isArray(h) ? h : []; };
+function histWrite(all) {
+  let list = all.slice(0, 40);
+  while (list.length > 1 && JSON.stringify(list).length > 1500000) list = list.slice(0, -1);   // browsers keep ~5 MB per site
+  store.set("history", list);
+}
+function histSave(patch) {
+  if (!histOn()) return;
+  const all = histAll();
+  let e = curHist && all.find((x) => x.id === curHist);
+  if (!e) {
+    e = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), kind: convo || "meeting", date: Date.now() };
+    all.unshift(e); curHist = e.id;
+  }
+  Object.assign(e, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined && v !== null && v !== "")), { updated: Date.now() });
+  histWrite(all);
+  drawHistory();
+}
+function histTitle(fallback) {
+  const t = ($("#meetingTitle") && $("#meetingTitle").value.trim()) || $("#goal").value.trim();
+  return (t || fallback).replace(/\s+/g, " ").slice(0, 80);
+}
+function drawHistory() {
+  const sec = $("#history");
+  if (!sec) return;
+  const all = histAll();
+  $("#historyOn").checked = store.get("historyOn", true);
+  sec.hidden = !(account && account.edition !== "client") || (!all.length && store.get("historyOn", true));
+  const when = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + ", " + new Date(d).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  $("#histList").innerHTML = all.map((e) => {
+    const score = e.score || (e.dating && e.dating.score);
+    const sub = [CONVOS[e.kind] ? CONVOS[e.kind].eyebrow : "Conversation", when(e.date), e.debrief ? "debrief" : e.prep ? "prep" : e.dating ? "replies" : ""].filter(Boolean).join(" · ");
+    return `<li><button type="button" data-h="${esc(e.id)}"><span class="h-icon">${HIST_ICON[e.kind] || "💬"}</span><span><span class="h-title">${esc(e.title || "Conversation")}</span><br><span class="h-sub">${esc(sub)}</span></span>${score ? `<span class="h-score">${esc(score.value.toFixed(1))}</span>` : "<span></span>"}</button></li>`;
+  }).join("");
+  $$("#histList button[data-h]").forEach((b) => b.addEventListener("click", () => showHistory(b.dataset.h)));
+}
+function histText(e) {
+  const out = [e.title || "Conversation", new Date(e.date).toLocaleString("en-GB"), ""];
+  const score = e.score || (e.dating && e.dating.score);
+  if (score) { out.push(`Score: ${score.value.toFixed(1)}/10. ${score.verdict}`); score.good.forEach((g) => out.push(`+ ${g}`)); score.work.forEach((g) => out.push(`- ${g}`)); out.push(""); }
+  if (e.prep) out.push(prepText(e.prep), "");
+  if (e.dating) {
+    const d = e.dating;
+    if (d.read) out.push(d.read, "");
+    (d.replies || []).forEach((r) => out.push(`${r.style}: ${r.text}`));
+    if (d.askOut && d.askOut.text) out.push(`Asking them out: ${d.askOut.text}`);
+    out.push("");
+  }
+  if (e.debrief) out.push(e.debrief);
+  return out.join("\n").trim();
+}
+function showHistory(id) {
+  const e = histAll().find((x) => x.id === id);
+  if (!e) return;
+  openHist = e;
+  const score = e.score || (e.dating && e.dating.score);
+  const body = $("#histBody");
+  body.innerHTML = `<span class="eyebrow">${esc(CONVOS[e.kind] ? CONVOS[e.kind].eyebrow : "Conversation")} · ${esc(new Date(e.date).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))}</span><h2>${esc(e.title || "Conversation")}</h2>`
+    + (e.dating ? readouts({ temperature: e.dating.temperature, score: e.dating.score }) : score ? readouts({ score }).replace("Your texting score", "How you did") : "")
+    + (e.dating && (e.dating.replies || []).length ? `<h4>Replies</h4><div class="plain">${esc(e.dating.replies.map((r) => `${r.style}: ${r.text}`).join("\n"))}${e.dating.askOut && e.dating.askOut.text ? esc(`\nAsking them out: ${e.dating.askOut.text}`) : ""}</div>` : "")
+    + (e.prep ? `<h4>${e.prep.kind === "tricky" ? "Your conversation prep" : "Your interview prep"}</h4><div class="plain">${esc(prepText(e.prep))}</div>` : "")
+    + (e.debrief ? `<h4>Debrief</h4><div class="debrief" id="histDebrief"></div>` : "");
+  if (e.debrief) renderDebrief($("#histDebrief"), e.debrief);
+  const sh = $("#shareScore", body);
+  if (sh) sh.addEventListener("click", () => {
+    const k = e.kind === "dating" ? ["MY TEXTING SCORE", "My texting score"] : (HYD_TITLE[e.kind] || HYD_TITLE.meeting);
+    shareCard(e.dating ? e.dating : { score }, k[0], k[1]);
+  });
+  $("#histDialog").showModal();
+}
+
 function pickConvo(key) {
   const c = CONVOS[key];
   if (!c) return;
-  convo = key; store.set("convo", key);
+  convo = key; store.set("convo", key); curHist = null;
   $("#homePick").hidden = true; $("#prepHead").hidden = false; $("#setupGrid").hidden = false;
   $("#prepEyebrow").textContent = c.eyebrow; $("#prepH1").textContent = c.h1;
   if (c.start) $("#startBtn").textContent = c.start;
@@ -551,7 +643,8 @@ function pickConvo(key) {
   window.scrollTo(0, 0);
 }
 function goHome() {
-  convo = null;
+  convo = null; curHist = null;
+  drawHistory();
   $("#homePick").hidden = false; $("#prepHead").hidden = true; $("#setupGrid").hidden = true;
   drawSteps("setup");
   window.scrollTo(0, 0);
@@ -1032,6 +1125,7 @@ async function writeDebrief() {
     if (!text.trim()) { box.textContent = "The debrief came back empty. Press “Write the debrief again”."; return; }
     text = plainDebrief(text);
     M.debrief = text;
+    if (text.trim()) histSave({ title: (histAll().find((x) => x.id === curHist) || {}).title || histTitle(CONVOS[convo] ? CONVOS[convo].eyebrow : "Meeting"), debrief: text });
     if (/\[Saved for management\]/.test(text)) M.saved = true;
   } catch { box.textContent = "Couldn't write the debrief. Check your connection and try again."; }
   finally { $("#redoDebrief").disabled = false; }
