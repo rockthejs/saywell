@@ -250,14 +250,80 @@ async function datingReplies() {
     note.textContent = e.message || "Couldn't write replies this time. Try again.";
   } finally { btn.disabled = false; btn.textContent = "Write new replies"; }
 }
+const TEMP = {
+  "too early": { icon: "⏳", name: "Too early to tell" }, cold: { icon: "🧊", name: "Cold" }, cool: { icon: "🌥️", name: "Cool" },
+  warming: { icon: "🌤️", name: "Warming up" }, warm: { icon: "☀️", name: "Warm" }, hot: { icon: "🔥", name: "Hot" }, cooling: { icon: "🍂", name: "Cooling off" }
+};
+let lastDating = null;
+function readouts(r) {
+  const t = r.temperature, s = r.score;
+  if (!t && !s) return "";
+  const tt = t ? TEMP[t.level] || TEMP["too early"] : null;
+  return `<div class="readouts">
+    ${t ? `<div class="readout temp lvl-${esc(t.level.replace(" ", "-"))}"><span class="ro-k">Chat temperature</span>
+      <span class="ro-v">${tt.icon} ${esc(tt.name)}</span>${t.label ? `<span class="ro-l">${esc(t.label)}</span>` : ""}
+      ${t.signals.length ? `<ul class="signals">${t.signals.map((g) => `<li class="${g.dir}"><span>${g.dir === "down" ? "↓" : "↑"} ${esc(g.signal)}</span>${g.quote ? `<q>${esc(g.quote)}</q>` : ""}</li>`).join("")}</ul>` : ""}
+      <span class="ro-note">A read of what's on screen, not a verdict on how they feel.</span></div>` : ""}
+    ${s ? `<div class="readout score"><span class="ro-k">Your texting score</span>
+      <span class="ro-v big">${s.value.toFixed(1)}<small>/10</small></span>${s.verdict ? `<span class="ro-l">${esc(s.verdict)}</span>` : ""}
+      ${s.good.length ? `<ul class="signals">${s.good.map((g) => `<li class="up"><span>✓ ${esc(g)}</span></li>`).join("")}${s.work.map((g) => `<li class="down"><span>→ ${esc(g)}</span></li>`).join("")}</ul>` : ""}
+      <button class="btn ghost" type="button" id="shareScore">Share my score</button></div>` : ""}
+  </div>`;
+}
+
+/** A share card with only the score, the temperature and the fun line: never names, photos or messages. */
+async function scoreCard(r) {
+  const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  try { await document.fonts.ready; } catch { /* system font is fine */ }
+  const font = getComputedStyle(document.body).getPropertyValue("--font-body") || "system-ui";
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#121414"); bg.addColorStop(1, "#2a1f3d");
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const wrap = (text, x, y, max, lh) => {
+    const words = String(text).split(" "); let line = "";
+    for (const w of words) { const test = line ? line + " " + w : w; if (g.measureText(test).width > max && line) { g.fillText(line, x, y); line = w; y += lh; } else line = test; }
+    if (line) g.fillText(line, x, y); return y;
+  };
+  g.textAlign = "center"; g.fillStyle = "#8b938e"; g.font = `500 34px ${font}`;
+  g.fillText("MY TEXTING SCORE", W / 2, 230);
+  g.fillStyle = "#f2f4f1"; g.font = `700 260px ${font}`;
+  g.fillText(r.score.value.toFixed(1), W / 2, 520);
+  g.fillStyle = "#8b938e"; g.font = `500 54px ${font}`; g.fillText("out of 10", W / 2, 600);
+  g.fillStyle = "#f5c451"; g.font = `600 56px ${font}`;
+  let y = wrap(r.score.verdict ? `“${r.score.verdict}”` : "", W / 2, 740, 880, 70);
+  if (r.temperature) {
+    const tt = TEMP[r.temperature.level] || TEMP["too early"];
+    g.fillStyle = "#c9cfcb"; g.font = `500 46px ${font}`;
+    g.fillText(`Chat temperature: ${tt.icon} ${tt.name}`, W / 2, Math.max(y + 140, 960));
+  }
+  g.fillStyle = "#f2f4f1"; g.font = `700 48px ${font}`; g.fillText("Saywell", W / 2, 1210);
+  g.fillStyle = "#8b938e"; g.font = `500 34px ${font}`; g.fillText("gosaywell.com", W / 2, 1262);
+  g.fillStyle = "#ff6a52"; g.beginPath(); g.arc(W / 2 - 110, 1194, 12, 0, Math.PI * 2); g.fill();
+  return new Promise((res) => c.toBlob(res, "image/png"));
+}
+async function shareScore() {
+  if (!lastDating || !lastDating.score) return;
+  const blob = await scoreCard(lastDating);
+  const file = new File([blob], "my-texting-score.png", { type: "image/png" });
+  const text = `My texting score: ${lastDating.score.value.toFixed(1)}/10. Get yours at gosaywell.com`;
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Saved your score card. Only the score is on it, nothing from the chat.");
+}
+
 function renderDating(r) {
   const card = (label, text, why, cls = "") => `<div class="reply-card ${cls}"><div class="rc-head"><span class="rc-style">${esc(label)}</span>${text ? `<button class="chip" type="button" data-copy="${esc(text)}">Copy</button>` : ""}</div>${text ? `<div class="rc-text">${esc(text)}</div>` : ""}${why ? `<div class="rc-why">${esc(why)}</div>` : ""}</div>`;
   const box = $("#datingSheet");
-  box.innerHTML = (r.read ? `<div class="read">${esc(r.read)}</div>` : "")
+  lastDating = r;
+  box.innerHTML = readouts(r) + (r.read ? `<div class="read">${esc(r.read)}</div>` : "")
     + (r.replies || []).map((x) => card(x.style || "Reply", x.text, x.why)).join("")
     + (r.askOut && (r.askOut.text || r.askOut.when) ? card("Asking them out", r.askOut.text, r.askOut.when, "ask") : "")
     + (r.avoid ? `<div class="read"><strong>Avoid:</strong> ${esc(r.avoid)}</div>` : "");
   $$("button[data-copy]", box).forEach((b) => b.addEventListener("click", () => copyText(b.dataset.copy)));
+  const sh = $("#shareScore", box); if (sh) sh.addEventListener("click", shareScore);
   box.hidden = false;
   box.scrollIntoView({ behavior: "smooth", block: "start" });
 }

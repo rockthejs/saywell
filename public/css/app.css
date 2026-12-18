@@ -263,3 +263,21 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .pushback { display: grid; gap: 8px; }
 .pushback div { border-top: 1px solid var(--rule); padding-top: 8px; display: grid; gap: 2px; }
 .pushback .they { color: var(--muted); font-size: 14px; }
+
+/* Dating read-outs: chat temperature and texting score */
+.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 640px) { .readouts { grid-template-columns: 1fr; } }
+.readout { border-radius: 16px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; background: #121414; color: #f2f4f1; }
+.readout .ro-k { font: 500 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: #8b938e; }
+.readout .ro-v { font: 700 26px/1.1 var(--font-body); }
+.readout .ro-v.big { font-size: 54px; }
+.readout .ro-v small { font-size: 20px; color: #8b938e; font-weight: 500; margin-left: 4px; }
+.readout .ro-l { font-size: 14px; color: #f5c451; }
+.readout .ro-note { font-size: 11px; color: #8b938e; }
+.readout .signals { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.readout .signals li { display: grid; gap: 2px; }
+.readout .signals li.up span { color: #6fd7a0; } .readout .signals li.down span { color: #ff8a73; }
+.readout .signals q { color: #a9b0ab; font-style: italic; font-size: 12px; }
+.readout .btn { justify-self: start; margin-top: 4px; color: #f2f4f1; border-color: rgba(255,255,255,.25); }
+.readout.temp.lvl-hot, .readout.temp.lvl-warm { background: linear-gradient(135deg, #121414, #3d1f14); }
+.readout.temp.lvl-cold { background: linear-gradient(135deg, #121414, #14263d); }

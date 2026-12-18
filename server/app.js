@@ -113,6 +113,21 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       return { type: "image_url", image_url: { url: `data:${type};base64,${data}` } };
     });
   }
+  // Dating read-outs. The temperature only reports visible signals; the score is about the user's own texting.
+  const LEVELS = ["too early", "cold", "cool", "warming", "warm", "hot", "cooling"];
+  function temperatureOf(x, t) {
+    if (!x) return null;
+    const level = LEVELS.includes(String(x.level).toLowerCase()) ? String(x.level).toLowerCase() : "too early";
+    const signals = (Array.isArray(x.signals) ? x.signals : []).slice(0, 4)
+      .map((g) => ({ signal: t(g && g.signal, 120), quote: t(g && g.quote, 100), dir: g && g.dir === "down" ? "down" : "up" })).filter((g) => g.signal);
+    return { level, label: t(x.label, 60), signals };
+  }
+  function scoreOf(x, t) {
+    if (!x) return null;
+    const v = Math.round(Math.min(10, Math.max(0, Number(x.value) || 0)) * 10) / 10;
+    const list = (a) => (Array.isArray(a) ? a : []).slice(0, 2).map((y) => t(y, 120)).filter(Boolean);
+    return { value: v, verdict: t(x.verdict, 100), good: list(x.good), work: list(x.work) };
+  }
   const withFiles = (text, parts) => (parts.length ? [{ type: "text", text }, ...parts] : text);
   // Pro-only features. Admins get them too, so they can be tried before billing is switched on.
   const hasPro = (user) => Boolean(client) || planFor(user) !== "free" || (config.adminEmails || []).includes(user.email);
@@ -384,7 +399,9 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         read: t(out.read, 600),
         replies: out.replies.slice(0, 3).map((r) => ({ style: t(r && r.style, 40), text: t(r && r.text, 400), why: t(r && r.why, 200) })).filter((r) => r.text),
         askOut: { when: t(out.askOut && out.askOut.when, 200), text: t(out.askOut && out.askOut.text, 400) },
-        avoid: t(out.avoid, 200)
+        avoid: t(out.avoid, 200),
+        temperature: temperatureOf(out.temperature, t),
+        score: scoreOf(out.score, t)
       });
     },
 
