@@ -210,3 +210,10 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .log li.moment { border-left: 3px solid #f5c451; }
 .log li.moment .meta span:first-child { color: #c99a1e; font-weight: 600; }
 #starBtn.saved { border-color: #f5c451; }
+
+/* Look up a word or phrase from the transcript */
+.tx-hint { margin: 0 0 8px; }
+.transcript ::selection { background: var(--insert-wash); color: inherit; }
+.ask-bubble { position: fixed; z-index: 60; background: #121414; color: #f2f4f1; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 8px 14px; font: 600 13px/1 var(--font-body); cursor: pointer; box-shadow: 0 10px 24px -10px rgba(0,0,0,.6); white-space: nowrap; }
+.ask-bubble:hover { background: #1f2321; }
+.ask-bubble[hidden] { display: none; }

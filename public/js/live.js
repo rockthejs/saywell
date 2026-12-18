@@ -166,6 +166,11 @@ export function initLive(me) {
   $("#popBtn").addEventListener("click", togglePip);
   $("#popPromptBtn").addEventListener("click", togglePip);
   $("#starBtn").addEventListener("click", saveMoment);
+  for (const ev of ["mouseup", "keyup", "touchend"]) $("#transcript").addEventListener(ev, () => setTimeout(placeAskBubble, 0));
+  $("#transcript").addEventListener("scroll", () => { if (!$("#askBubble").hidden) placeAskBubble(); });
+  document.addEventListener("selectionchange", () => { if (!transcriptPick()) $("#askBubble").hidden = true; });
+  $("#askBubble").addEventListener("pointerdown", (e) => e.preventDefault());   // keep the selection while clicking
+  $("#askBubble").addEventListener("click", askAboutPick);
   document.addEventListener("keydown", (e) => {
     if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey && M && M.state === "live" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) saveMoment();
   });
@@ -348,7 +353,7 @@ function renderPartials() {
   }
   autoscroll();
 }
-function autoscroll() { const ol = $("#transcript"); if (ol.scrollHeight - ol.scrollTop - ol.clientHeight < 160) ol.scrollTop = ol.scrollHeight; }
+function autoscroll() { if (transcriptPick()) return; /* don't move text out from under a selection */ const ol = $("#transcript"); if (ol.scrollHeight - ol.scrollTop - ol.clientHeight < 160) ol.scrollTop = ol.scrollHeight; }
 
 async function askAdviser(hint) {
   if (M.thinking) return;
@@ -413,16 +418,51 @@ function renderSummary() {
   $$("#sofarPoints .term").forEach((b) => b.addEventListener("click", () => explain(b.dataset.term, b.dataset.kind)));
 }
 
-async function explain(term, kind) {
+/* ---------- look up any word or phrase in the transcript ---------- */
+function transcriptPick() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const r = sel.getRangeAt(0), tx = $("#transcript");
+  if (!tx.contains(r.commonAncestorContainer)) return null;
+  const text = sel.toString().replace(/\s+/g, " ").trim().replace(/^[^\p{L}\p{N}$£€]+|[^\p{L}\p{N}%]+$/gu, "");
+  if (text.length < 2 || text.length > 60) return null;
+  const node = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+  const li = node && node.closest("li");
+  const line = li ? li.innerText.replace(/\s+/g, " ").trim().slice(0, 600) : "";
+  return { text, rect: r.getBoundingClientRect(), line };
+}
+let picked = null;
+function placeAskBubble() {
+  const b = $("#askBubble");
+  picked = M && M.state === "live" ? transcriptPick() : null;
+  if (!picked) { b.hidden = true; return; }
+  b.textContent = `? Look up “${picked.text.length > 24 ? picked.text.slice(0, 23) + "…" : picked.text}”`;
+  b.hidden = false;
+  const w = b.offsetWidth;
+  b.style.left = Math.max(8, Math.min(innerWidth - w - 8, picked.rect.left + picked.rect.width / 2 - w / 2)) + "px";
+  b.style.top = Math.max(8, picked.rect.top - 44) + "px";
+}
+function askAboutPick() {
+  if (!picked || !M) return;
+  const { text, line } = picked;
+  $("#askBubble").hidden = true;
+  window.getSelection().removeAllRanges();
+  explain(text, /^[\d\s$£€%.,kKmMbB]+$/.test(text) ? "number" : "other", line);
+}
+
+async function explain(term, kind, focus) {
   const box = $("#explainBox");
   box.hidden = false;
+  $("#sofarBox").open = true;
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
   const key = term.toLowerCase();
   const head = `<div class="x-head"><strong>${esc(term)}</strong><button class="chip" type="button" id="explainClose">Close</button></div>`;
   const wire = () => { const c = $("#explainClose"); if (c) c.addEventListener("click", () => { box.hidden = true; }); };
   if (M.explainCache.has(key)) { box.innerHTML = head + M.explainCache.get(key); wire(); return; }
   box.innerHTML = head + `<div class="muted">Looking it up…</div>`; wire();
   try {
-    const context = M.engine.turns.slice(-12).map((x) => `${x.who}: ${x.text}`).join("\n");
+    const recent = M.engine.turns.slice(-12).map((x) => `${x.who}: ${x.text}`).join("\n");
+    const context = focus ? `The line it was picked from: ${focus}\n\n${recent}` : recent;
     const r = await api("/api/explain", { sessionId: M.sessionId, brief: M.brief, term, kind, context });
     const body = `${r.what ? `<div>${esc(r.what)}</div>` : ""}${r.why ? `<div class="muted">${esc(r.why)}</div>` : ""}`
       + (r.ask ? `<div class="x-ask"><span class="eyebrow">You could ask</span><div>${esc(r.ask)}</div></div>` : "")
