@@ -90,16 +90,55 @@ async function afterCheckout() {
   $("#billMsg").textContent = "Payment received. Your plan will switch on within a minute; refresh if it hasn't.";
 }
 
+/* ---------- greeting: the home page says hello like it knows you ---------- */
+// The name is kept in this browser only, so the server still holds nothing but email, plan and usage.
+const KIND_WORDS = { meeting: "a meeting", interview: "a job interview", tricky: "a tricky talk", dating: "dating replies", listen: "a listen and learn" };
+function dayWord(d) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((today - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+  if (days <= 0) return "earlier today";
+  if (days === 1) return "yesterday";
+  if (days < 7) return "on " + new Date(d).toLocaleDateString("en-GB", { weekday: "long" });
+  return "on " + new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+}
+function greet() {
+  if (!$("#greet")) return;
+  const now = new Date(), h = now.getHours();
+  const name = store.get("name", "");
+  const hello = h < 5 ? "Burning the midnight oil" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 22 ? "Good evening" : "Late one";
+  $("#readyLine").textContent = "Ready · " + now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  $("#whenWord").textContent = h >= 17 || h < 5 ? "next" : "today";
+  const g = $("#greet");
+  g.innerHTML = "";
+  if (name) {
+    g.append(hello + ", ");
+    const n = document.createElement("button");
+    n.type = "button"; n.className = "greet-name"; n.textContent = name; n.title = "Change what I call you";
+    n.addEventListener("click", () => { $("#nameIn").value = name; $("#nameAsk").hidden = false; g.hidden = true; $("#nameIn").focus(); });
+    g.append(n, ". Welcome back.");
+  } else g.append(hello + ". Welcome back.");
+  const asking = !name && !store.get("nameSkipped", false);
+  $("#nameAsk").hidden = !asking;
+  $('#nameAsk label').textContent = hello + ". What should I call you?";
+  g.hidden = asking;
+  const last = (store.get("history", []) || [])[0];
+  $("#lastTime").hidden = !last;
+  if (last) $("#lastTime").textContent = `Last time it was ${KIND_WORDS[last.kind] || "a conversation"} ${dayWord(last.date)}. Your notes are below.`;
+  $("#whoAv").textContent = (name || me.email || "?").trim()[0].toUpperCase();
+}
+
 function refresh() {
   $("#whoEmail").textContent = me.email || "";
-  $("#whoAv").textContent = (me.email || "?").trim()[0].toUpperCase();
+  greet();
   if (me.edition === "client") {
     $("#planBadge").textContent = me.isManager ? "Management" : "Team";
     $("#planBadge").className = "badge pro";
     return;
   }
-  $("#planBadge").textContent = PLAN_COPY[me.plan].name;
-  $("#planBadge").className = "badge" + (me.plan !== "free" ? " pro" : "");
+  // An admin gets Pro without paying, so say Pro rather than a misleading Free.
+  const shownPlan = me.plan === "free" && me.pro ? "pro" : me.plan;
+  $("#planBadge").textContent = PLAN_COPY[shownPlan].name;
+  $("#planBadge").className = "badge" + (shownPlan !== "free" ? " pro" : "");
   usageLine(me); dictateUsage(me);
   if (location.hash === "#account") renderAccount();
 }
@@ -110,6 +149,13 @@ async function boot() {
   $$("[data-appname]").forEach((el) => { el.textContent = me.appName; });
   document.title = me.appName;
   initLive(me); initDictate(me);
+  $("#nameAsk").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("#nameIn").value.trim().replace(/\s+/g, " ").slice(0, 30);
+    if (v) store.set("name", v[0].toUpperCase() + v.slice(1));
+    greet();
+  });
+  $("#nameSkip").addEventListener("click", () => { store.set("nameSkipped", true); greet(); });
   if (me.edition === "client") {
     $('.tabs a[data-tab="meetings"]').hidden = !me.isManager;
     if (me.isManager) initMeetings();
@@ -132,7 +178,7 @@ async function boot() {
   });
   $("#clearDevice").addEventListener("click", () => {
     if (!confirm("Clear your conversation history, saved briefs and remembered CV from this browser?")) return;
-    for (const k of ["history", "cv", "briefs", "brief", "datingAbout"]) store.del(k);
+    for (const k of ["history", "cv", "briefs", "brief", "datingAbout", "name", "nameSkipped"]) store.del(k);
     $("#deviceMsg").className = "msg ok"; $("#deviceMsg").textContent = "Cleared from this browser.";
   });
 }

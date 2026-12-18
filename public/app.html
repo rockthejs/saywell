@@ -40,9 +40,17 @@
     <section id="live-setup">
       <div id="homePick">
         <div class="home-hero">
-          <span class="eyebrow">Before · During · After</span>
-          <h1>What's <span class="strike">worrying you</span> coming up?</h1>
-          <p class="lede">Pick one. Saywell helps you prepare, stays with you while it happens, and tells you how it went.</p>
+          <span class="eyebrow ready"><i class="ready-dot" aria-hidden="true"></i><span id="readyLine">Ready</span></span>
+          <p class="greet" id="greet">Welcome back.</p>
+          <form class="name-ask" id="nameAsk" hidden>
+            <label for="nameIn">What should I call you?</label>
+            <input type="text" id="nameIn" autocomplete="given-name" maxlength="30" placeholder="Your first name">
+            <button class="btn" type="submit">Save</button>
+            <button class="btn ghost" type="button" id="nameSkip">Not now</button>
+          </form>
+          <h1>What are we <span class="strike">dreading</span> walking into <span id="whenWord">today</span>?</h1>
+          <p class="lede">Name it and I'm on it. I'll get you ready, stay with you while it happens, and tell you how it went.</p>
+          <p class="last-time" id="lastTime" hidden></p>
         </div>
         <div class="tiles opts" id="tiles">
           <button type="button" class="tile opt" data-c="meeting"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-meeting"/></svg><b>Meeting</b><span class="t-sub">Live help on a call</span><span class="t-go" aria-hidden="true">→</span></button>

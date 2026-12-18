@@ -388,3 +388,18 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .danger-zone { border-color: color-mix(in srgb, var(--strike) 40%, var(--rule)); }
 .danger-zone h3 { color: var(--strike); }
 @media (max-width: 560px) { .who .badge { display: none; } .who { padding: 3px; border: 0; background: transparent; } .bar { flex-wrap: nowrap; gap: 8px; } }
+
+/* Home greeting: ready and waiting */
+.eyebrow.ready { display: inline-flex; align-items: center; gap: 8px; }
+.ready-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--insert); box-shadow: 0 0 0 0 var(--insert-wash); animation: ready 2.4s ease-out infinite; }
+@keyframes ready { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--insert) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
+@media (prefers-reduced-motion: reduce) { .ready-dot { animation: none; } }
+.greet { font: 600 clamp(20px, 2.2vw, 26px)/1.25 var(--font-display); margin: 18px 0 0; }
+.greet-name { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 5px; }
+.greet-name:hover { text-decoration-color: var(--insert); }
+.name-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 0; }
+.name-ask label { font: 600 clamp(20px, 2.2vw, 26px)/1.25 var(--font-display); margin-right: 4px; }
+.name-ask input { width: 200px; }
+.home-hero h1 { margin-top: 10px; }
+.last-time { margin: 12px 0 0; font-size: 15px; color: var(--muted); }
+.last-time::before { content: ""; display: inline-block; width: 18px; height: 2px; background: var(--insert); vertical-align: middle; margin-right: 10px; }
