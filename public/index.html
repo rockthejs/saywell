@@ -1,43 +1,80 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#16181a">
+<meta name="theme-color" content="#eeefea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121414" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <title>Saywell: say the right thing at the right moment</title>
-<meta name="description" content="A live adviser for meetings and pitches, plus dictation that writes clean text. In your browser. Nothing from your meetings is stored.">
+<meta name="description" content="Prepare for any conversation that matters, get the right line while it's happening, and see how it went. Meetings, job interviews, tricky talks and dating. In your browser. Nothing you say is kept on our servers.">
 <link rel="canonical" href="https://gosaywell.com/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gosaywell.com/">
 <meta property="og:title" content="Saywell: say the right thing at the right moment">
-<meta property="og:description" content="A live adviser for meetings and pitches, plus dictation that writes clean text. In your browser. Nothing from your meetings is stored.">
-<meta property="og:image" content="https://gosaywell.com/icons/icon-512.png">
+<meta property="og:description" content="Prepare, get the right line while it's happening, and see how it went. Meetings, interviews, tricky talks and dating.">
+<meta property="og:image" content="https://gosaywell.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/app.css">
 <style>
-  .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; padding: 30px 0 60px; align-items: center; }
+  .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; padding: 30px 0 72px; align-items: center; }
   .hero h1 { font-size: clamp(48px, 7vw, 92px); line-height: .93; margin: 16px 0 20px; }
-  .hero h1 .strike { color: var(--strike); position: relative; font-weight: 600; white-space: nowrap; }
-  .hero h1 .strike::after { content: ""; position: absolute; left: -3%; right: -3%; top: 52%; height: .08em; background: var(--strike); transform: rotate(-4deg); }
-  .lede { font-size: 19px; color: var(--muted); max-width: 40ch; margin: 0 0 24px; }
+  .lede { font-size: 19px; color: var(--muted); max-width: 42ch; margin: 0 0 26px; }
   .signin { display: grid; gap: 10px; max-width: 460px; }
   .signin .row { display: flex; gap: 8px; }
   .signin input { font-size: 16px; padding: 12px 14px; background: var(--sheet); }
-  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; margin: 0 0 60px; }
-  .three div { background: var(--sheet); padding: 22px; }
-  .three h3 { font-size: 17px; margin: 10px 0 6px; }
-  .three p { margin: 0; color: var(--muted); font-size: 15px; }
   .demo { display: grid; gap: 12px; }
   .line { font-size: 14px; padding: 10px 12px; border-radius: 10px; background: var(--sheet); border: 1px solid var(--rule); }
   .line b { font-size: 12px; display: block; color: var(--muted); }
   .line.us b { color: var(--insert); }
-  @media (max-width: 860px) { .hero, .three { grid-template-columns: 1fr; } .signin .row { flex-direction: column; } }
+
+  section.block { margin: 0 0 80px; }
+  .block-head { max-width: 720px; margin: 0 0 26px; }
+  .block-head h2 { font-size: clamp(30px, 3.8vw, 46px); margin: 12px 0 10px; }
+  .block-head p { color: var(--muted); font-size: 17px; margin: 0; }
+
+  .bda { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .bda > div { background: var(--sheet); border: 1px solid var(--rule); border-radius: 18px; padding: 20px 22px 24px; }
+  .bda svg { width: 100%; height: auto; max-height: 150px; display: block; margin: 4px 0 14px; color: var(--ink); }
+  .bda h3 { font-size: 18px; margin: 8px 0 6px; }
+  .bda p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+
+  .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .kinds .tile { cursor: default; }
+  .kinds .tile:hover { transform: none; border-color: var(--rule); }
+
+  :root { --hud-ink: #121414; --band: #121414; }
+  @media (prefers-color-scheme: dark) { :root { --hud-ink: #2c312e; --band: #1d2120; } .privacy-band { border: 1px solid rgba(255,255,255,.08); } }
+  .signin .btn { white-space: nowrap; }
+  .privacy-band { display: grid; grid-template-columns: 1fr 1.3fr; gap: 36px; align-items: center; background: var(--band); color: #f2f4f1; border-radius: 22px; padding: 38px 40px; --muted: #a9b0ab; --rule: rgba(255,255,255,.14); --strike: #ff6a52; --insert: #87a3ff; }
+  .privacy-band h2 { font-size: clamp(30px, 3.6vw, 44px); margin: 12px 0 0; color: #f2f4f1; }
+  .privacy-band ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .privacy-band li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; color: #c9cfcb; font-size: 15px; line-height: 1.5; }
+  .privacy-band li b { color: #f2f4f1; font-weight: 600; }
+  .privacy-band li svg { width: 22px; height: 22px; margin-top: 1px; }
+
+  .plans2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 860px; }
+  .plans2 > div { background: var(--sheet); border: 1px solid var(--rule); border-radius: 18px; padding: 24px; }
+  .plans2 > div.pro { border-color: var(--ink); }
+  .plans2 .price { font: 800 44px/1 var(--font-display); letter-spacing: -.03em; margin: 10px 0 14px; }
+  .plans2 .price small { font: 500 15px var(--font-body); color: var(--muted); letter-spacing: 0; margin-left: 6px; }
+  .plans2 ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 15px; }
+
+  .closer { text-align: center; padding: 10px 0 70px; }
+  .closer h2 { font-size: clamp(36px, 5vw, 64px); margin: 0 0 18px; }
+
+  @media (max-width: 860px) {
+    .hero, .bda, .privacy-band, .plans2 { grid-template-columns: 1fr; }
+    .signin .row { flex-direction: column; }
+    .privacy-band { padding: 28px 24px; }
+  }
 </style>
 <script type="module" src="/js/signin.js"></script>
 </head>
@@ -47,19 +84,19 @@
 
   <section class="hero">
     <div>
-      <span class="eyebrow">Live meeting adviser · Dictation · In your browser</span>
+      <span class="eyebrow">Meetings · Interviews · Tricky talks · Dating</span>
       <h1>Say the right thing <span class="strike">later</span> at the right moment.</h1>
-      <p class="lede">Saywell listens to your call or pitch and quietly shows your team the question you haven't answered, the fact that lands the point, and when to close. No bot joins the call. Nothing is stored.</p>
+      <p class="lede">Saywell helps you prepare, quietly gives you the right line while it's happening, and tells you how it went. No bot joins your call, and nothing you say is kept on our servers.</p>
       <form class="signin" id="signin" novalidate>
-        <label class="label" for="email">Start free with your work email</label>
+        <label class="label" for="email">Start free with your email</label>
         <div class="row">
-          <input type="email" id="email" autocomplete="email" placeholder="you@company.com" required>
+          <input type="email" id="email" autocomplete="email" placeholder="you@example.com" required>
           <button class="btn" type="submit" id="go">Email me a sign-in link</button>
         </div>
         <div class="msg" id="msg" role="status"></div>
         <p class="note" style="margin:0">By signing up you agree to our <a href="/terms">terms</a> and <a href="/privacy">privacy notice</a>.</p>
       </form>
-      <p class="note">3 free meetings a month, up to 30 minutes each. Pro is £12 a month for up to 20 hours of meetings. Cancel any time.</p>
+      <p class="note">3 free conversations a month. Pro is £12 a month. Cancel any time.</p>
     </div>
     <div class="demo" aria-label="Example of the adviser during a pitch">
       <div class="line"><b>David · Finance Director</b>Sorry, I asked earlier. What does this cost us, roughly?</div>
@@ -68,16 +105,118 @@
     </div>
   </section>
 
-  <section class="three">
-    <div><span class="eyebrow">01</span><h3>Brief it in a minute</h3><p>Your goal, who's in the room and the facts you can use. It only quotes your notes, never invents figures.</p></div>
-    <div><span class="eyebrow">02</span><h3>Share the meeting tab</h3><p>Works with Meet, Teams and Zoom in Chrome, or in the room from one mic. Pop the card out so it floats over your call.</p></div>
-    <div><span class="eyebrow">03</span><h3>Walk out with a debrief</h3><p>Moments to fix with the exact words to say instead, open questions and follow-ups. Copy it, then it's gone.</p></div>
+  <section class="block">
+    <div class="block-head">
+      <span class="eyebrow">Before · During · After</span>
+      <h2>One coach for the whole conversation.</h2>
+    </div>
+    <div class="bda">
+      <div>
+        <svg viewBox="0 0 240 150" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="54" y="14" width="132" height="122" rx="12"/>
+          <path d="M74 40h70"/><path d="M74 62h92" style="stroke:var(--strike)" stroke-width="3"/>
+          <path d="M74 84h54"/><path d="M128 84l8 -12 8 12" style="stroke:var(--insert)" stroke-width="3"/>
+          <path d="M104 72h64" style="stroke:var(--insert)" stroke-width="3"/>
+          <path d="M74 106h80"/>
+        </svg>
+        <span class="eyebrow">01 · Before</span>
+        <h3>Prepare in a minute</h3>
+        <p>Paste the invite, the job advert or the chat, or drop in files. Saywell writes your brief, the questions you'll face and the line to open with.</p>
+      </div>
+      <div>
+        <svg viewBox="0 0 240 150" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="22" y="14" width="196" height="122" rx="12"/>
+          <path d="M22 34h196"/>
+          <circle cx="36" cy="24" r="2.5" style="fill:var(--strike);stroke:none"/>
+          <rect x="38" y="46" width="76" height="52" rx="8"/><circle cx="76" cy="66" r="9"/><path d="M60 92c3-9 9-13 16-13s13 4 16 13"/>
+          <rect x="124" y="46" width="76" height="52" rx="8"/><circle cx="162" cy="66" r="9"/><path d="M146 92c3-9 9-13 16-13s13 4 16 13"/>
+          <rect x="100" y="86" width="126" height="50" rx="10" style="fill:var(--hud-ink);stroke:var(--hud-ink)"/>
+          <circle cx="114" cy="100" r="3" style="fill:#ff6a52;stroke:none"/>
+          <path d="M124 100h40" style="stroke:#ff6a52" stroke-width="2.4"/>
+          <path d="M112 114h98M112 124h70" style="stroke:#f2f4f1" stroke-width="2.4"/>
+        </svg>
+        <span class="eyebrow">02 · During</span>
+        <h3>The right line, right on time</h3>
+        <p>A small card floats over Meet, Zoom or YouTube with the answer, the question to ask, or the fact that lands the point. It only quotes your own notes.</p>
+      </div>
+      <div>
+        <svg viewBox="0 0 240 150" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="54" y="14" width="132" height="122" rx="12"/>
+          <text x="74" y="62" style="font: 800 40px 'Bricolage Grotesque', system-ui; fill: currentColor; stroke: none; letter-spacing: -1px">7.4</text>
+          <text x="134" y="62" style="font: 500 13px 'Instrument Sans', system-ui; fill: currentColor; stroke: none; opacity: .55">/10</text>
+          <path d="M74 84l5 5 9 -10" style="stroke:var(--insert)" stroke-width="3"/><path d="M98 84h66"/>
+          <path d="M74 104l5 5 9 -10" style="stroke:var(--insert)" stroke-width="3"/><path d="M98 104h52"/>
+          <path d="M74 124h14M84 119l5 5-5 5" style="stroke:var(--strike)" stroke-width="2.6"/><path d="M98 124h58"/>
+        </svg>
+        <span class="eyebrow">03 · After</span>
+        <h3>Know how it went</h3>
+        <p>A debrief with what to follow up, and a score with two things you did well and two to work on. Kept on your device, not ours.</p>
+      </div>
+    </div>
   </section>
 
-  <section class="panel" style="margin-bottom:60px">
-    <span class="eyebrow">Privacy by design</span>
-    <h2 style="font-size:clamp(28px,3.4vw,40px);margin:12px 0 10px">We never see your meetings because we never keep them.</h2>
-    <p class="muted" style="max-width:70ch;margin:0">In Chrome and Edge, speech is turned into text on your own computer. If it can't be, audio goes to our EU speech provider under a zero-retention agreement and is discarded. Transcripts, notes and cards exist only in your browser tab. Our servers keep your email, your plan and how many minutes you've used. That's it.</p>
+  <section class="block">
+    <div class="block-head">
+      <span class="eyebrow">For every conversation that matters</span>
+      <h2>Swap the line you'd regret for the one that lands.</h2>
+    </div>
+    <div class="kinds">
+      <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-meeting"/></svg><b>Meetings and pitches</b></span>
+        <span class="redline"><del>Let me get back to you on pricing.</del><ins>It's £18k fixed. You only pay the second half if we hit the target.</ins></span>
+        <span class="t-sub">Live cards over your call, a running summary, and a debrief with follow-ups.</span></div>
+      <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-interview"/></svg><b>Job interviews</b></span>
+        <span class="redline"><del>Um, I'm a real team player.</del><ins>I got 40 people using a new system in three weeks.</ins></span>
+        <span class="t-sub">Add the advert and your CV. Get the likely questions, answered from your own stories, plus the company's latest news.</span></div>
+      <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-tricky"/></svg><b>Tricky talks <span class="pro-tag">Pro</span></b></span>
+        <span class="redline"><del>Sorry, it's probably nothing, but…</del><ins>I'd like to talk about my pay. I've led the team since March.</ins></span>
+        <span class="t-sub">A pay rise, hard feedback, a dispute. Your opening line, their pushback and your limits.</span></div>
+      <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-dating"/></svg><b>Dating <span class="pro-tag">Pro</span></b></span>
+        <span class="redline"><del>hey</del><ins>Okay, I have to ask. What did the geese do to you?</ins></span>
+        <span class="t-sub">Screenshot the chat. Get replies that sound like you, the chat's temperature and your texting score.</span></div>
+      <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-listen"/></svg><b>Listen and learn</b></span>
+        <span class="redline"><del>Wait, who's that again?</del><ins>Tap any name for who they are and a question worth asking.</ins></span>
+        <span class="t-sub">Podcasts, talks and lectures, with the key ideas, people and books written up after.</span></div>
+      <div class="tile quiet"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-dictate"/></svg><b>Dictate</b></span>
+        <span class="redline"><del>so basically what I'm trying to say is, um</del><ins>Here's the plan in three points.</ins></span>
+        <span class="t-sub">Writing, not talking? Say it messy, copy it clean.</span></div>
+    </div>
+  </section>
+
+  <section class="block privacy-band">
+    <div>
+      <span class="eyebrow" style="color:#a9b0ab">Private by design</span>
+      <h2>We can't leak what we never keep.</h2>
+    </div>
+    <ul>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M9 11l2 2 4-4" style="stroke:var(--insert)" stroke-width="2.2"/></svg><span><b>Speech stays on your computer.</b> In Chrome and Edge it's turned into text on your own machine. No bot joins the call.</span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M7 7v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V7M10 4h4"/><path d="M10 11v6M14 11v6" style="stroke:var(--strike)" stroke-width="2.2"/></svg><span><b>Nothing you say is kept on our servers.</b> The AI providers we use are set to keep nothing and train on nothing.</span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8" /><path d="M8 16h5" style="stroke:var(--insert)" stroke-width="2.2"/></svg><span><b>Your history lives on your device.</b> Debriefs and scores are kept in your browser if you want them, and deleted when you say.</span></li>
+    </ul>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <span class="eyebrow">Plans</span>
+      <h2>Start free. Upgrade when it earns its keep.</h2>
+    </div>
+    <div class="plans2">
+      <div>
+        <b>Free</b>
+        <div class="price">£0</div>
+        <ul><li>3 conversations a month, up to 30 minutes each</li><li>Job interview prep with the company's latest news</li><li>A debrief and score after every conversation</li><li>60 minutes of dictation</li></ul>
+      </div>
+      <div class="pro">
+        <b>Pro</b>
+        <div class="price">£12<small>a month</small></div>
+        <ul><li>Up to 20 hours of live help a month</li><li>Tricky talks and Dating</li><li>High-accuracy speech option</li><li>20 hours of dictation</li><li>Cancel any time, 30-day money-back guarantee</li></ul>
+      </div>
+    </div>
+    <p class="note">Need it for a team? Email <a href="mailto:support@gosaywell.com">support@gosaywell.com</a>.</p>
+  </section>
+
+  <section class="closer">
+    <h2>Say it <span class="strike">badly</span> well.</h2>
+    <a class="btn" href="#signin">Start free</a>
   </section>
 
   <footer class="note" style="padding-bottom:40px;display:flex;gap:18px;flex-wrap:wrap"><span>© 2026 Chinaboy Media Ltd, trading as Saywell</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refunds">Refunds</a><a href="mailto:support@gosaywell.com">support@gosaywell.com</a></footer>

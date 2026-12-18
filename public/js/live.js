@@ -512,8 +512,8 @@ export function usageLine(me = account) {
   if (u.kind === "unlimited") { $("#liveUsage").textContent = ""; return; }
   const f = me.fairUse && !me.fairUse.unlimited ? me.fairUse : null;
   $("#liveUsage").textContent = (u.kind === "sessions"
-    ? `Free plan: ${Math.max(0, u.limit - u.used)} of ${u.limit} meetings left this month, up to ${u.sessionMinutes} minutes each.`
-    : `${Math.max(0, u.limit - u.used)} of ${u.limit} meeting minutes left this month.`)
+    ? `Free plan: ${Math.max(0, u.limit - u.used)} of ${u.limit} conversations left this month, up to ${u.sessionMinutes} minutes each.`
+    : `${Math.max(0, u.limit - u.used)} of ${u.limit} minutes of live help left this month.`)
     + (f && f.percent >= 100 ? ` You've used this month's AI allowance; it resets on ${new Date(f.resetsOn).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.`
       : f && f.warn ? ` You've used ${f.percent}% of this month's AI allowance.` : "");
 }
@@ -539,7 +539,8 @@ function drawSteps(state) {
   const el = $("#steps");
   if (!el) return;
   const c = convo && CONVOS[convo];
-  el.hidden = !c;
+  $("#trail").hidden = !c;
+  $("#backHome").hidden = state !== "setup" && state !== "dating-done";
   if (!c) return;
   const names = c.steps || ["Prepare", "Live", "Debrief"];
   const order = ["setup", "live", "done"];
@@ -551,7 +552,7 @@ function drawSteps(state) {
   });
 }
 /* ---------- your conversations: kept in this browser only ---------- */
-const HIST_ICON = { meeting: "💼", interview: "🎯", tricky: "🧭", dating: "💬", listen: "🎧" };
+const HIST_ICON = Object.fromEntries(["meeting", "interview", "tricky", "dating", "listen"].map((k) => [k, `<svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-${k}"/></svg>`]));
 let curHist = null, openHist = null;
 const histOn = () => store.get("historyOn", true) && !(account && account.edition === "client");
 const histAll = () => { const h = store.get("history", []); return Array.isArray(h) ? h : []; };
@@ -586,7 +587,7 @@ function drawHistory() {
   $("#histList").innerHTML = all.map((e) => {
     const score = e.score || (e.dating && e.dating.score);
     const sub = [CONVOS[e.kind] ? CONVOS[e.kind].eyebrow : "Conversation", when(e.date), e.debrief ? "debrief" : e.prep ? "prep" : e.dating ? "replies" : ""].filter(Boolean).join(" · ");
-    return `<li><button type="button" data-h="${esc(e.id)}"><span class="h-icon">${HIST_ICON[e.kind] || "💬"}</span><span><span class="h-title">${esc(e.title || "Conversation")}</span><br><span class="h-sub">${esc(sub)}</span></span>${score ? `<span class="h-score">${esc(score.value.toFixed(1))}</span>` : "<span></span>"}</button></li>`;
+    return `<li><button type="button" data-h="${esc(e.id)}"><span class="h-icon">${HIST_ICON[e.kind] || HIST_ICON.meeting}</span><span><span class="h-title">${esc(e.title || "Conversation")}</span><br><span class="h-sub">${esc(sub)}</span></span>${score ? `<span class="h-score">${esc(score.value.toFixed(1))}</span>` : "<span></span>"}</button></li>`;
   }).join("");
   $$("#histList button[data-h]").forEach((b) => b.addEventListener("click", () => showHistory(b.dataset.h)));
 }

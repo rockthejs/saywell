@@ -30,7 +30,10 @@
   <!-- ================= LIVE: meeting advisor ================= -->
   <main id="view-live" hidden>
     <!-- setup -->
-    <ol class="steps" id="steps" hidden><li data-s="setup"><i>1</i><span>Prepare</span></li><li data-s="live"><i>2</i><span>Live</span></li><li data-s="done"><i>3</i><span>Debrief</span></li></ol>
+    <div class="trail" id="trail" hidden>
+      <button type="button" class="link-back" id="backHome">← Home</button>
+      <ol class="steps" id="steps"><li data-s="setup"><i>1</i><span>Prepare</span></li><li data-s="live"><i>2</i><span>Live</span></li><li data-s="done"><i>3</i><span>Debrief</span></li></ol>
+    </div>
     <section id="live-setup">
       <div id="homePick">
         <div class="home-hero">
@@ -40,32 +43,32 @@
         </div>
         <div class="tiles" id="tiles">
           <button type="button" class="tile" data-c="meeting">
-            <span class="t-top"><span class="t-icon">💼</span><b>Meeting</b></span>
+            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-meeting"/></svg><b>Meeting</b></span>
             <span class="redline"><del>Let me get back to you on pricing.</del><ins>It's £18k fixed. You only pay the second half if we hit the target.</ins></span>
             <span class="t-sub">Calls, pitches and catch-ups. Live cards over your call.</span>
           </button>
           <button type="button" class="tile" data-c="interview">
-            <span class="t-top"><span class="t-icon">🎯</span><b>Job interview</b></span>
+            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-interview"/></svg><b>Job interview</b></span>
             <span class="redline"><del>Um, I'm a real team player.</del><ins>I got 40 people using a new system in three weeks.</ins></span>
             <span class="t-sub">The questions you'll get, answered from your CV, plus the company's latest news.</span>
           </button>
           <button type="button" class="tile pro-mode" data-c="tricky">
-            <span class="t-top"><span class="t-icon">🧭</span><b>Tricky talk <span class="pro-tag">Pro</span></b></span>
+            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-tricky"/></svg><b>Tricky talk <span class="pro-tag">Pro</span></b></span>
             <span class="redline"><del>Sorry, it's probably nothing, but…</del><ins>I'd like to talk about my pay. I've led the team since March.</ins></span>
             <span class="t-sub">A pay rise, hard feedback, a dispute. Your opening, their pushback, your limits.</span>
           </button>
           <button type="button" class="tile pro-mode" data-c="dating">
-            <span class="t-top"><span class="t-icon">💬</span><b>Dating <span class="pro-tag">Pro</span></b></span>
+            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-dating"/></svg><b>Dating <span class="pro-tag">Pro</span></b></span>
             <span class="redline"><del>hey</del><ins>Okay, I have to ask. What did the geese do to you?</ins></span>
             <span class="t-sub">Replies that sound like you, chat temperature and your texting score.</span>
           </button>
           <button type="button" class="tile" data-c="listen">
-            <span class="t-top"><span class="t-icon">🎧</span><b>Listen and learn</b></span>
+            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-listen"/></svg><b>Listen and learn</b></span>
             <span class="redline"><del>Wait, who's that again?</del><ins>Tap any name for who they are and a question worth asking.</ins></span>
             <span class="t-sub">Podcasts, talks and lectures, with the key ideas written up after.</span>
           </button>
           <a class="tile quiet" href="#dictate">
-            <span class="t-top"><span class="t-icon">✍️</span><b>Dictate</b></span>
+            <span class="t-top"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-dictate"/></svg><b>Dictate</b></span>
             <span class="redline"><del>so basically what I'm trying to say is, um</del><ins>Here's the plan in three points.</ins></span>
             <span class="t-sub">Writing, not talking? Say it messy, copy it clean.</span>
           </a>
@@ -78,10 +81,9 @@
         <dialog class="hist-dialog" id="histDialog"><div class="hist-body" id="histBody"></div>
           <div class="hist-actions"><button class="btn" type="button" id="histCopy">Copy</button><button class="btn ghost" type="button" id="histDelete">Delete</button><button class="btn ghost" type="button" id="histClose">Close</button></div></dialog>
       </div>
-      <div id="prepHead" hidden style="margin:4px 0 22px">
-        <button type="button" class="link-back" id="backHome">← Something else</button>
-        <span class="eyebrow" id="prepEyebrow" style="display:block;margin-top:14px"></span>
-        <h1 style="font-size:clamp(32px,4.2vw,50px);margin-top:10px" id="prepH1"></h1>
+      <div id="prepHead" hidden style="margin:18px 0 22px">
+        <span class="eyebrow" id="prepEyebrow" hidden></span>
+        <h1 style="font-size:clamp(34px,4.6vw,56px)" id="prepH1"></h1>
       </div>
       <div class="setup-grid" id="setupGrid" hidden>
         <form class="panel stack" id="briefForm" novalidate>
@@ -372,7 +374,7 @@
 
   <!-- ================= ACCOUNT ================= -->
   <main id="view-account" hidden>
-    <div style="margin:8px 0 22px"><span class="eyebrow">Account</span><h1 style="font-size:clamp(34px,4.6vw,54px);margin-top:10px" id="acctEmail"></h1></div>
+    <div style="margin:8px 0 22px"><span class="eyebrow">Account</span><h1 style="font-size:clamp(34px,4.6vw,54px);margin:10px 0 8px">Your account</h1><p class="muted" style="margin:0" id="acctEmail"></p></div>
     <div class="stack">
       <div class="panel" id="usagePanel"></div>
       <div class="panel"><h3>Tools</h3><p class="muted" style="margin:0"><a href="#dictate">Dictate</a>: speak, and get clean text to paste anywhere. Your dictation minutes are shown above.</p></div>
@@ -392,7 +394,7 @@
     </div>
   </main>
 
-  <footer style="padding:40px 0 30px" class="note">Saywell keeps your email, plan and how many minutes you've used. Never audio, transcripts or notes.</footer>
+  <footer style="padding:40px 0 30px" class="note">Our servers keep your email, your plan and how much you've used. Never what you say.</footer>
 </div>
 <button type="button" class="ask-bubble" id="askBubble" hidden>? Look up</button>
 </body>

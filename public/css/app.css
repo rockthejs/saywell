@@ -352,3 +352,14 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 }
 
 .tile.quiet { border-style: dashed; background: transparent; color: inherit; text-decoration: none; }
+
+/* Line icons from /icons/sprite.svg */
+.t-svg { width: 30px; height: 30px; flex: none; color: var(--ink); }
+.hist-list .h-icon .t-svg { width: 26px; height: 26px; }
+
+/* Audit fixes: one quiet trail above the page title, and a calmer "Start from anything" box */
+.trail { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 0; }
+.trail .steps { margin: 0; }
+.autofill { background: var(--sheet); border: 1px dashed var(--rule); border-left: 3px solid var(--insert); }
+.autofill .af-title { display: inline-flex; align-items: baseline; gap: 6px; }
+.autofill .caret { color: var(--insert); font-weight: 700; }
