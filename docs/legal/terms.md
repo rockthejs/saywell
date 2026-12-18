@@ -11,7 +11,7 @@ Saywell provides a live meeting adviser ("Saywell Live") and dictation ("Saywell
 You need a valid email address. Keep access to your email secure, because sign-in links go there. One person per account, unless you're on a Team plan.
 
 ## 3. Plans and payment
-- **Free:** 3 meetings a month, up to 45 minutes each, and 60 minutes of dictation.
+- **Free:** 3 meetings a month, up to 30 minutes each, and 60 minutes of dictation.
 - **Pro:** £12 a month, up to 20 hours of meetings and 20 hours of dictation a month.
 - **Team:** £20 per seat a month, with the same limits per seat.
 - **Fair use:** limits reset on the 1st of each month. We may contact you if usage looks automated or abusive.

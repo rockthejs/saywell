@@ -77,7 +77,7 @@ export const config = {
 
   // Fair-use limits, per calendar month.
   plans: {
-    free: { liveSessions: 3, liveSessionMinutes: 45, dictateMinutes: 60 },
+    free: { liveSessions: 3, liveSessionMinutes: 30, dictateMinutes: 60 },
     pro:  { liveMinutes: Number(env.PRO_LIVE_MINUTES || 1200), dictateMinutes: Number(env.PRO_DICTATE_MINUTES || 1200) }
   }
 };
