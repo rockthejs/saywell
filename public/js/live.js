@@ -163,7 +163,12 @@ export function initLive(me) {
   $("#shareGo").addEventListener("click", () => { if ($("#shareSkip").checked) store.set("skipShareGuide", true); start({ guided: true }); });
   $("#shareBack").addEventListener("click", () => { $("#shareGuide").hidden = true; $("#startBtn").hidden = false; $("#startBtn").focus(); });
   $("#endBtn").addEventListener("click", () => end());
-  $("#popBtn").addEventListener("click", popOut);
+  $("#popBtn").addEventListener("click", togglePip);
+  $("#popPromptBtn").addEventListener("click", togglePip);
+  $("#starBtn").addEventListener("click", saveMoment);
+  document.addEventListener("keydown", (e) => {
+    if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey && M && M.state === "live" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) saveMoment();
+  });
   $("#newMeeting").addEventListener("click", reset);
   $("#copyDebrief").addEventListener("click", () => copyText(M && M.debrief ? M.debrief : $("#debrief").textContent));
   $("#copyTranscript").addEventListener("click", () => M && copyText(M.engine.plainTranscript()));
@@ -239,7 +244,8 @@ async function begin({ m, tab, mic, session, engineName }) {
   const t0 = performance.now();
   M = { state: "live", mode: m, brief: b, engine, ctx, tab, mic, sessionId: session.id, startedAt: Date.now(), t0,
         streams: {}, partial: {}, thinking: false, timers: [], pip: null, ended: false, debrief: "", engineName,
-        summary: null, summaryAt: 0, summaryTurns: 0, summarising: false, explainCache: new Map() };
+        summary: null, summaryAt: 0, summaryTurns: 0, summarising: false, explainCache: new Map(),
+        moments: [], pipClosedByUser: false };
   const now = () => (performance.now() - t0) / 1000;
   M.now = now;
 
@@ -288,10 +294,16 @@ async function begin({ m, tab, mic, session, engineName }) {
   if (m === "call") tab.getVideoTracks().concat(tab.getAudioTracks()).forEach((t) => t.addEventListener("ended", () => M && M.state === "live" && end("Screen sharing stopped, so the meeting ended.")));
   for (const side of sides) await M.streams[side].start();
 
+  // The adviser floats above the meeting by default, so cards are seen when they matter.
+  $("#popPrompt").hidden = true;
+  if (store.get("autoPop", true) && "documentPictureInPicture" in window) {
+    openPip().catch(() => { if (M && M.state === "live" && !M.pip) $("#popPrompt").hidden = false; });
+  }
   M.hb = startHeartbeat(session.id, (e) => { if (M && M.state === "live") end(e.message || "Session limit reached."); });
   M.timers.push(setInterval(() => {
     const t = now();
     $("#clock").textContent = mmss(t);
+    const pc = M.pip && M.pip.document.getElementById("pClock"); if (pc) pc.textContent = mmss(t);
     const c = engine.tick(t);
     if (c) addCard(c);
     renderStats();
@@ -397,6 +409,7 @@ function renderSummary() {
   const old = new Set($$("#sofarPoints li").map((li) => li.dataset.p));
   $("#sofarPoints").innerHTML = points.map((p) => `<li data-p="${esc(p)}" class="${old.has(p) ? "" : "fresh"}">${highlight(p, terms)}</li>`).join("");
   $("#sofarWhen").textContent = `Updated ${mmss(M.now())}. Tap an underlined term to learn more.`;
+  renderPipSofar();
   $$("#sofarPoints .term").forEach((b) => b.addEventListener("click", () => explain(b.dataset.term, b.dataset.kind)));
 }
 
@@ -428,15 +441,41 @@ function addCard(c) {
   li.innerHTML = `<div class="meta"><span><span class="dot d-${c.type}"></span>${KINDS[c.type] || c.type}${c.origin === "ai" ? " · AI" : ""}</span><span>${mmss(c.t)}</span></div>
     <div>${esc(c.text)}</div>${c.why ? `<div class="why">${esc(c.why)}</div>` : ""}${c.source ? `<div class="why">${c.fromDocs ? "From" : "From your notes"}: ${esc(c.source)}</div>` : ""}
     <div style="display:flex;gap:6px"><button class="chip" type="button" data-v="up" aria-pressed="false">Useful</button><button class="chip" type="button" data-v="down" aria-pressed="false">Noise</button></div>`;
-  $$("button[data-v]", li).forEach((b) => b.addEventListener("click", () => {
-    const before = c.fb;
-    M.engine.feedback(c.id, b.dataset.v);
-    $$("button[data-v]", li).forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === c.fb)));
-    if (c.fb && c.fb !== before) api("/api/feedback", { type: c.type, origin: c.origin === "ai" ? "ai" : "rule", value: c.fb }).catch(() => {});
-    renderStats();
-  }));
+  li.dataset.card = c.id;
+  $$("button[data-v]", li).forEach((b) => b.addEventListener("click", () => giveFeedback(c, b.dataset.v)));
   $("#log").prepend(li);
   if (navigator.vibrate) navigator.vibrate(30);
+}
+
+function giveFeedback(c, v) {
+  const before = c.fb;
+  M.engine.feedback(c.id, v);
+  const li = $(`#log li[data-card="${c.id}"]`);
+  if (li) $$("button[data-v]", li).forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === c.fb)));
+  if (c.fb && c.fb !== before) api("/api/feedback", { type: c.type, origin: c.origin === "ai" ? "ai" : "rule", value: c.fb }).catch(() => {});
+  renderStats(); renderPipFeedback();
+}
+
+/* ---------- saved moments (the star) ---------- */
+function saveMoment() {
+  if (!M || M.state !== "live") return;
+  const t = M.now();
+  const said = M.engine.turns.slice(-3).map((x) => `${x.who}: ${x.text}`).join(" / ").slice(-500)
+    || Object.values(M.partial).filter(Boolean).join(" ").slice(-300);
+  const card = M.engine.cards.length ? M.engine.cards[M.engine.cards.length - 1].text : "";
+  M.moments.push({ t, said, card });
+  const li = document.createElement("li");
+  li.className = "moment";
+  li.innerHTML = `<div class="meta"><span>★ Saved moment</span><span>${mmss(t)}</span></div><div>${esc(said || "Saved here.")}</div>`;
+  $("#log").prepend(li);
+  const n = M.moments.length;
+  for (const doc of [document, M.pip && M.pip.document]) {
+    const b = doc && doc.getElementById(doc === document ? "starBtn" : "pStar");
+    if (!b) continue;
+    b.textContent = `★ Saved (${n})`; b.classList.add("saved");
+    setTimeout(() => { b.textContent = doc === document ? "★ Save moment" : "★ Save"; b.classList.remove("saved"); }, 1400);
+  }
+  if (navigator.vibrate) navigator.vibrate(20);
 }
 
 function hudHtml(card) {
@@ -451,6 +490,7 @@ function renderHud(card, fresh) {
     if (!el) continue;
     el.className = cls + (fresh ? " fresh" : ""); el.innerHTML = html;
   }
+  renderPipFeedback();
 }
 
 function renderStats() {
@@ -467,19 +507,76 @@ function renderStats() {
   open.slice(-5).forEach((q) => { const li = document.createElement("li"); li.innerHTML = `${esc(q.text)}<small>${esc(q.by)} · ${mmss(q.t)} · ${q.turns} of your turns since</small>`; ol.appendChild(li); });
 }
 
-/* ---------- floating card over the meeting (Chrome's Document Picture-in-Picture) ---------- */
-async function popOut() {
+/* ---------- floating adviser over the meeting (Chrome's Document Picture-in-Picture) ---------- */
+const PIP_CSS = `
+  body { margin: 0; background: #121414; color: #f2f4f1; font-family: var(--font-body, system-ui); display: flex; flex-direction: column; height: 100vh; }
+  .p-top { display: flex; align-items: center; gap: 10px; padding: 10px 14px 0; font: 500 11px/1 var(--font-mono, monospace); letter-spacing: .1em; text-transform: uppercase; color: #8b938e; }
+  .p-top .rec { display: inline-flex; gap: 6px; align-items: center; color: #ff6a52; }
+  .p-top .rec i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: blink 1.6s infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .p-star { margin-left: auto; font: 600 13px/1 var(--font-body, system-ui); letter-spacing: 0; text-transform: none; color: #121414; background: #f2f4f1; border: 0; border-radius: 999px; padding: 7px 12px; cursor: pointer; }
+  .p-star.saved { background: #f5c451; }
+  #hud { box-shadow: none; border: 0; border-radius: 0; background: transparent; padding: 10px 14px 6px; min-height: 0; }
+  #hud .txt { font-size: 19px; }
+  .p-fb { display: flex; gap: 6px; padding: 0 14px 8px; }
+  .p-fb button { font: 500 12px/1 var(--font-body, system-ui); background: transparent; color: #a9b0ab; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 5px 10px; cursor: pointer; }
+  .p-fb button[aria-pressed="true"] { background: #f2f4f1; color: #121414; }
+  .p-sofar { margin-top: auto; border-top: 1px solid rgba(255,255,255,.1); padding: 8px 14px 12px; font-size: 13px; color: #c9cfcb; }
+  .p-sofar b { display: block; font: 500 10px/1 var(--font-mono, monospace); letter-spacing: .12em; text-transform: uppercase; color: #8b938e; margin-bottom: 6px; }
+  .p-sofar ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
+  [hidden] { display: none !important; }
+`;
+
+async function openPip() {
+  if (!M || M.pip) return;
+  const pip = await window.documentPictureInPicture.requestWindow({ width: 400, height: 300 });
+  // Copy the page's own CSS rules in (more reliable than re-linking the stylesheet), then the window's layout.
+  let css = "";
+  for (const sheet of document.styleSheets) { try { css += [...sheet.cssRules].map((r) => r.cssText).join("\n"); } catch { /* cross-origin font CSS */ } }
+  const st = pip.document.createElement("style"); st.textContent = css + "\n" + PIP_CSS; pip.document.head.appendChild(st);
+  pip.document.title = "Saywell";
+  pip.document.body.innerHTML = `
+    <div class="p-top"><span class="rec"><i></i>Live</span><span id="pClock">${mmss(M.now())}</span>
+      <button class="p-star" id="pStar" type="button" title="Save this moment for the debrief (S)">★ Save</button></div>
+    <div id="hud" class="hud idle"></div>
+    <div class="p-fb" id="pFb" hidden><button type="button" data-v="up">Useful</button><button type="button" data-v="down">Noise</button></div>
+    <div class="p-sofar" id="pSofar" hidden><b>So far</b><ul id="pSofarList"></ul></div>`;
+  pip.document.getElementById("pStar").addEventListener("click", saveMoment);
+  pip.document.querySelectorAll("#pFb button").forEach((b) => b.addEventListener("click", () => {
+    const c = M && M.engine.cards[M.engine.cards.length - 1]; if (c) giveFeedback(c, b.dataset.v);
+  }));
+  pip.document.addEventListener("keydown", (e) => { if (e.key === "s" || e.key === "S") saveMoment(); });
+  M.pip = pip; renderHud(); renderPipSofar();
+  $("#popBtn").textContent = "Close floating adviser"; $("#popPrompt").hidden = true;
+  pip.addEventListener("pagehide", () => {
+    if (!M) return;
+    M.pip = null; $("#popBtn").textContent = "Float the adviser";
+    if (M.state === "live") M.pipClosedByUser = true;
+  });
+}
+
+function renderPipFeedback() {
+  const fb = M && M.pip && M.pip.document.getElementById("pFb");
+  if (!fb) return;
+  const c = M.engine.cards[M.engine.cards.length - 1];
+  fb.hidden = !c;
+  if (c) fb.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === c.fb)));
+}
+
+function renderPipSofar() {
+  const box = M && M.pip && M.pip.document.getElementById("pSofar");
+  if (!box) return;
+  const pts = M.summary ? M.summary.points.slice(-2) : [];
+  box.hidden = !pts.length;
+  M.pip.document.getElementById("pSofarList").innerHTML = pts.map((p) => `<li>${esc(p)}</li>`).join("");
+}
+
+async function togglePip() {
   if (!M) return;
-  if (!("documentPictureInPicture" in window)) { toast("Pop-out needs Chrome or Edge 116 or newer."); return; }
-  if (M.pip) { M.pip.close(); return; }
-  const pip = await window.documentPictureInPicture.requestWindow({ width: 420, height: 160 });
-  for (const link of $$('link[rel="stylesheet"]')) { const l = pip.document.createElement("link"); l.rel = "stylesheet"; l.href = link.href; pip.document.head.appendChild(l); }
-  pip.document.body.style.cssText = "margin:0;background:#121414;padding:8px";
-  const hud = pip.document.createElement("div"); hud.id = "hud"; hud.className = "hud idle"; hud.style.cssText = "box-shadow:none;border:0;min-height:calc(100vh - 16px)";
-  pip.document.body.appendChild(hud);
-  M.pip = pip; renderHud();
-  $("#popBtn").textContent = "Close pop-out";
-  pip.addEventListener("pagehide", () => { if (M) { M.pip = null; $("#popBtn").textContent = "Pop out card"; } });
+  if (!("documentPictureInPicture" in window)) { toast("The floating adviser needs Chrome or Edge on a computer."); return; }
+  if (M.pip) { M.pip.close(); store.set("autoPop", false); return; }
+  store.set("autoPop", true);
+  try { await openPip(); } catch { toast("Couldn't open the floating adviser. Try the button again."); }
 }
 
 /* ---------- end, debrief, reset ---------- */
@@ -530,6 +627,7 @@ async function writeDebrief() {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
       body: JSON.stringify({ brief: M.brief, transcript: M.engine.plainTranscript(), cards: M.engine.cards.map((c) => `${mmss(c.t)} ${c.text}`),
         summary: M.summary ? M.summary.points : undefined,
+        moments: M.moments.length ? M.moments.map((x) => ({ t: mmss(x.t), said: x.said, card: x.card })) : undefined,
         // Client edition: the server saves the meeting for management once the debrief is written (only the first time).
         save: account.edition === "client" && !M.saved, title: $("#meetingTitle").value.trim() })
     });

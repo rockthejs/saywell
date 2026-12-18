@@ -204,3 +204,9 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .autofill-row .note { margin: 0; }
 .just-filled { animation: justFilled 1.6s ease-out; }
 @keyframes justFilled { from { box-shadow: 0 0 0 3px var(--insert); } to { box-shadow: 0 0 0 0 transparent; } }
+
+/* Floating adviser prompt and saved moments */
+.pop-prompt { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px 18px; margin: 4px 0 12px; border-radius: 16px; background: var(--insert-wash); border: 1px solid var(--insert); }
+.log li.moment { border-left: 3px solid #f5c451; }
+.log li.moment .meta span:first-child { color: #c99a1e; font-weight: 600; }
+#starBtn.saved { border-color: #f5c451; }

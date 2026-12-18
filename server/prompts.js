@@ -63,6 +63,7 @@ Key ideas (hyphen bullets, with timestamps)
 People, books and things mentioned
 Questions worth asking
 To do
+If OUR SIDE starred any moments, add a heading "Moments you saved" straight after the first section, with one hyphen bullet per moment: its timestamp, what was being said, and why it might matter or what to do about it.
 Plain text only: no markdown, no asterisks, no # signs.`;
 
 // Long meetings: the debrief model reads notes on each part rather than a trimmed transcript.
@@ -95,9 +96,12 @@ Part ${index + 1} of ${total} of the transcript:
 ${part}`;
 }
 
-export function debriefUser({ brief, transcript, cards, sectionNotes, summary }) {
+export function debriefUser({ brief, transcript, cards, sectionNotes, summary, moments }) {
   const b = cleanBrief(brief);
-  const running = Array.isArray(summary) && summary.length ? `\nRunning summary kept during the meeting: ${summary.slice(0, 8).map((x) => clip(x, 240)).join(" | ")}` : "";
+  const starred = Array.isArray(moments) && moments.length
+    ? `\nMoments OUR SIDE starred during the meeting:\n${moments.slice(0, 30).map((m) => `- ${clip(m && m.t, 10)}: ${clip(m && m.said, 500)}${m && m.card ? ` (card on screen: ${clip(m.card, 200)})` : ""}`).join("\n")}`
+    : "";
+  const running = (Array.isArray(summary) && summary.length ? `\nRunning summary kept during the meeting: ${summary.slice(0, 8).map((x) => clip(x, 240)).join(" | ")}` : "") + starred;
   if (Array.isArray(sectionNotes) && sectionNotes.length) {
     return `Goal: ${b.goal || "not given"}
 Audience: ${AUDIENCE[b.audience]}

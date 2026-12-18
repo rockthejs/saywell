@@ -129,6 +129,10 @@
 
     <!-- live -->
     <section id="live-run" hidden>
+      <div class="pop-prompt" id="popPrompt" hidden>
+        <div><strong>See cards over your meeting.</strong> Float the adviser in a small window that stays on top while you're in Meet, Zoom or YouTube.</div>
+        <button class="btn" type="button" id="popPromptBtn">Float the adviser</button>
+      </div>
       <div class="panel livebar" style="margin:4px 0 14px">
         <span class="rec"><i></i>Live</span>
         <span class="clock" id="clock">00:00</span>
@@ -144,7 +148,8 @@
             <button type="button" data-s="balanced" aria-pressed="true">Balanced</button>
             <button type="button" data-s="chatty" aria-pressed="false">Chatty</button>
           </div>
-          <button class="btn ghost" type="button" id="popBtn">Pop out card</button>
+          <button class="btn ghost" type="button" id="starBtn" title="Save this moment for the debrief (S)">★ Save moment</button>
+          <button class="btn ghost" type="button" id="popBtn">Float the adviser</button>
           <button class="btn" type="button" id="endBtn">End meeting</button>
         </span>
       </div>

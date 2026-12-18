@@ -298,3 +298,12 @@ test("OpenRouter: thinking is switched off, and a model that insists on it gets 
   await complete({ ai: other, job: "live", system: "s", user: "u", fetchImpl: async (u, init) => { sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ choices: [{ message: { content: "x" } }] }), { status: 200 }); } });
   assert.deepEqual(sent.at(-1).reasoning, { enabled: false });
 });
+
+test("starred moments reach the debrief prompt", async () => {
+  const { debriefUser, DEBRIEF_SYSTEM } = await import("../server/prompts.js");
+  const u = debriefUser({ brief: {}, transcript: "[00:10] Them: hi", cards: [], moments: [{ t: "12:04", said: "Tim: the 18th question is what is the most generous interpretation", card: "Ask: how do you use it?" }] });
+  assert.match(u, /starred during the meeting:\n- 12:04: Tim: the 18th question/);
+  assert.match(u, /card on screen: Ask: how do you use it\?/);
+  assert.match(DEBRIEF_SYSTEM, /Moments you saved/);
+  assert.doesNotMatch(debriefUser({ brief: {}, transcript: "x", cards: [] }), /starred/);
+});
