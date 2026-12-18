@@ -532,3 +532,29 @@ test("head-to-head summarises speed, readability and two judges' scores per mode
   assert.equal(bad.readable, 0); assert.equal(bad.score, 1, "unreadable replies score 1");
   assert.ok(results.every((r) => typeof r.ms === "number"));
 });
+
+test("on OpenRouter's EU address, PDFs use the native reader (the only one supported there)", async () => {
+  const { createApp } = await import("../server/app.js");
+  const { openDb } = await import("../server/db.js");
+  const { createServer } = await import("node:http");
+  const sent = [];
+  const fetchImpl = async (url, init) => { sent.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ choices: [{ message: { content: '{"brief":{"goal":"g","audience":"mixed","notes":"- n","ourSide":"You","theirSide":"Them"},"questions":[],"news":[],"askThem":[]}' } }], usage: { prompt_tokens: 10, completion_tokens: 5, cost: 0.001 } }), { status: 200 }); };
+  const config = { appName: "Saywell", dev: true, baseUrl: "http://localhost:0", sessionSecret: "s", mail: { resendKey: "", from: "x" }, assembly: { key: "" }, adminEmails: ["eu@example.com"],
+    ai: { live: { provider: "openrouter", model: "anthropic/claude-haiku-5.5" }, debrief: { provider: "openrouter", model: "openai/gpt-6-sol" }, providers: { openrouter: { key: "k", baseUrl: "https://eu.openrouter.ai/api/v1", order: [] } } },
+    paddle: {}, plans: { free: { liveSessions: 2, liveSessionMinutes: 20, dictateMinutes: 60 }, pro: { liveMinutes: 1200, dictateMinutes: 1200 } } };
+  const db = openDb(":memory:");
+  const srv = createServer(createApp({ config, db, fetchImpl, log: () => {} })); await new Promise((r) => srv.listen(0, r));
+  const base = `http://localhost:${srv.address().port}`;
+  config.baseUrl = base;
+  try {
+    const start = await (await fetch(base + "/api/auth/start", { method: "POST", headers: { "Content-Type": "application/json", Origin: base }, body: JSON.stringify({ email: "eu@example.com" }) })).json();
+    const login = await fetch(start.devLink.replace(/^https?:\/\/[^/]+/, base), { redirect: "manual" });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    const pdf = "data:application/pdf;base64," + Buffer.from("%PDF-1.4 advert").toString("base64");
+    const r = await fetch(base + "/api/prep", { method: "POST", headers: { "Content-Type": "application/json", Origin: base, Cookie: cookie }, body: JSON.stringify({ company: "", advert: "Role", cv: "CV", pdfs: [{ name: "advert.pdf", data: pdf }] }) });
+    assert.equal(r.status, 200);
+    const call = sent.find((x) => x.body.plugins);
+    assert.ok(call.url.startsWith("https://eu.openrouter.ai/"), "requests go to the EU address");
+    assert.equal(call.body.plugins[0].pdf.engine, "native");
+  } finally { srv.closeAllConnections(); srv.close(); }
+});

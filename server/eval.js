@@ -36,11 +36,12 @@ async function pool(items, limit, fn) {
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 const p90 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.ceil(s.length * 0.9) - 1)] : null; };
 
-export async function discoverModels({ config, fetchImpl, match }) {
+export async function discoverModels({ config, fetchImpl, match, region }) {
   const p = config.ai.providers.openrouter;
   const headers = { Authorization: `Bearer ${p.key}` };
   const base = p.baseUrl || "https://openrouter.ai/api/v1";
-  const models = await (await fetchImpl(`${base}/models`, { headers })).json();
+  // region "eu" lists only models that can be served inside the EU (works from the global address too).
+  const models = await (await fetchImpl(`${base.replace("//eu.openrouter.ai", "//openrouter.ai")}/models${region ? `?region=${encodeURIComponent(region)}` : ""}`, { headers })).json();
   let zdr = null;
   try {
     const r = await fetchImpl(`${base}/endpoints/zdr`, { headers });

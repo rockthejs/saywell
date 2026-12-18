@@ -117,7 +117,10 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
   // Uploaded context: text and Word files arrive as text (read in the browser); PDFs arrive as base64 and go to
   // the model as file parts, parsed by OpenRouter's free text extractor. Nothing is stored.
   const UPLOAD_LIMIT = 12 * 1024 * 1024;
-  const PDF_PLUGIN = [{ id: "file-parser", pdf: { engine: "pdf-text" } }];
+  // OpenRouter's EU in-region address (eu.openrouter.ai) only supports the "native" PDF engine,
+  // where the model reads the PDF itself; elsewhere the cheaper text extractor is used.
+  const euRouting = /\/\/eu\.openrouter\.ai/.test(((config.ai.providers || {}).openrouter || {}).baseUrl || "");
+  const PDF_PLUGIN = [{ id: "file-parser", pdf: { engine: euRouting ? "native" : "pdf-text" } }];
   function textDocs(docs) {
     return (Array.isArray(docs) ? docs : []).slice(0, 6)
       .map((d) => `--- ${String((d && d.name) || "file").slice(0, 80)} ---\n${String((d && d.text) || "").slice(0, 30000)}`)
@@ -668,7 +671,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const token = String(req.headers["x-eval-token"] || "");
       if (!config.evalToken || client || token.length !== config.evalToken.length || !timingSafeEqual(Buffer.from(token), Buffer.from(config.evalToken))) throw new HttpError(404, "Not found.");
       const body = await readJson(req, 4096);
-      if (body.discover) return send(res, 200, { models: await discoverModels({ config, fetchImpl, match: body.match && String(body.match).slice(0, 200) }) });
+      if (body.discover) return send(res, 200, { models: await discoverModels({ config, fetchImpl, match: body.match && String(body.match).slice(0, 200), region: body.region === "eu" ? "eu" : "" }) });
       const tier = body.tier === "smart" ? "smart" : "fast";
       const models = Array.isArray(body.models) && body.models.length ? body.models.slice(0, 10).map(String) : EVAL_MODELS[tier];
       const only = Array.isArray(body.cases) ? new Set(body.cases.map(String)) : null;
