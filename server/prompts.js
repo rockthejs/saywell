@@ -166,7 +166,7 @@ export const BRIEF_SYSTEM = `You prepare a brief for a live meeting adviser from
 Reply with JSON only:
 {"goal": "...", "audience": "non-technical" | "mixed" | "technical", "notes": "...", "ourSide": "...", "theirSide": "..."}
 goal: one or two sentences, written as the person would say it, about what they want from this meeting. If they'll only be listening (a podcast, talk or video), the goal is to follow it, get questions worth asking, and capture ideas, people and books mentioned.
-notes: the facts the adviser may quote, as short lines starting "- ": names and roles, numbers, prices, dates, agenda items or chapter titles with their times, open questions, and anything the person says about themselves. Leave out adverts, sponsor reads, discount codes, legal small print, tracking links, social media links and sign-up blurbs. Under 250 words. Never invent facts.
+notes: the facts the adviser may quote, as short lines starting "- ": names and roles, numbers, prices, dates, agenda items or chapter titles with their times, open questions, and anything the person says about themselves. Leave out adverts, sponsor reads, discount codes, legal small print, tracking links, social media links, sign-up blurbs, view counts and notes about the website or app itself. Under 250 words. Never invent facts.
 ourSide: who is on the person's side, e.g. "You" or "You, Priya (engineer)". If they're listening, add "(listening)".
 theirSide: the other people with their roles, comma-separated, or "the other side" if unknown.
 If the person already filled in some fields (given as CURRENT), keep their intent and facts and add to them rather than replacing them.

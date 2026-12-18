@@ -267,7 +267,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       if (pasted.length < 15) throw new HttpError(400, "Paste a bit more: an invite, an email or a description works well.");
       if (!allow(`brief:${user.id}`, 20, 60 * 60000)) throw new HttpError(429, "That's a lot of briefs this hour. Try again later.");
       if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
-      const text = await complete({ ai: config.ai, job: "live", system: BRIEF_SYSTEM, user: briefUser({ pasted, current: body.current || {} }), maxTokens: 900, fetchImpl, onUsage: track("brief") });
+      const text = await complete({ ai: config.ai, job: "live", system: BRIEF_SYSTEM, user: briefUser({ pasted, current: body.current || {} }), maxTokens: 1600, fetchImpl, onUsage: track("brief") });
       const out = parseJsonReply(text);
       if (!out) throw new HttpError(502, "Couldn't make a brief from that. Try pasting it again.");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
