@@ -52,6 +52,19 @@ export function openDb(path) {
       noise INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (month, card_type, origin)
     );
+    CREATE TABLE IF NOT EXISTS user_cost (
+      user_id TEXT NOT NULL,
+      month TEXT NOT NULL,
+      cost REAL NOT NULL DEFAULT 0,
+      calls INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, month)
+    );
+    CREATE TABLE IF NOT EXISTS plan_cost (
+      month TEXT NOT NULL,
+      plan TEXT NOT NULL,
+      cost REAL NOT NULL DEFAULT 0,
+      PRIMARY KEY (month, plan)
+    );
     CREATE TABLE IF NOT EXISTS ai_usage (
       month TEXT NOT NULL,
       job TEXT NOT NULL,
@@ -155,6 +168,18 @@ export function openDb(path) {
          ON CONFLICT(month, job, model) DO UPDATE SET calls = calls + 1, input = input + excluded.input, output = output + excluded.output, cost = cost + excluded.cost`)
         .run(month(), job, String(model).slice(0, 120), Math.max(0, input | 0), Math.max(0, output | 0), typeof cost === "number" && cost > 0 ? cost : 0);
     },
+    // Fair use: what each person has cost us this month (US dollars), and the total per plan.
+    addUserCost(userId, plan, cost) {
+      const c = typeof cost === "number" && cost > 0 ? cost : 0;
+      q(`INSERT INTO user_cost (user_id, month, cost, calls) VALUES (?, ?, ?, 1)
+         ON CONFLICT(user_id, month) DO UPDATE SET cost = cost + excluded.cost, calls = calls + 1`).run(String(userId), month(), c);
+      q(`INSERT INTO plan_cost (month, plan, cost) VALUES (?, ?, ?)
+         ON CONFLICT(month, plan) DO UPDATE SET cost = cost + excluded.cost`).run(month(), String(plan), c);
+    },
+    userCost: (userId, m = month()) => (q("SELECT cost FROM user_cost WHERE user_id = ? AND month = ?").get(String(userId), m) || { cost: 0 }).cost,
+    planCost: (plan, m = month()) => (q("SELECT cost FROM plan_cost WHERE plan = ? AND month = ?").get(String(plan), m) || { cost: 0 }).cost,
+    planCosts: (m = month()) => q("SELECT plan, cost FROM plan_cost WHERE month = ?").all(m),
+    topUserCosts: (m = month(), n = 20) => q("SELECT u.email, c.cost, c.calls FROM user_cost c LEFT JOIN users u ON u.id = c.user_id WHERE c.month = ? ORDER BY c.cost DESC LIMIT ?").all(m, n),
     aiUsage: (m = month()) => q("SELECT job, model, calls, input, output, cost FROM ai_usage WHERE month = ? ORDER BY job, model").all(m),
     feedbackSummary: () => q("SELECT * FROM card_feedback ORDER BY month DESC, card_type").all(),
     stats(m = month()) {

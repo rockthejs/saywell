@@ -385,3 +385,48 @@ test("interview prep: only the company name goes to the web search, and the news
   assert.deepEqual(json.sources, [{ url: "https://news.example/acme", title: "Acme raises" }]);
   assert.equal(json.news[0].date, "Nov 2026");
 });
+
+test("fair use: each person's AI cost is counted and cut off at their budget", async () => {
+  const { createApp } = await import("../server/app.js");
+  const { openDb } = await import("../server/db.js");
+  const fetchImpl = async (url, init) => {
+    const b = JSON.parse(init.body);
+    if (/prepare a brief/.test(b.messages[0].content)) return new Response(JSON.stringify({ choices: [{ message: { content: '{"goal":"g","audience":"mixed","notes":"- n","ourSide":"You","theirSide":"Them"}' } }], usage: { prompt_tokens: 1000, completion_tokens: 100, cost: 0.15 } }), { status: 200 });
+    if (/meeting adviser|advis/i.test(b.messages[0].content)) return new Response(JSON.stringify({ choices: [{ message: { content: '{"show":false}' } }], usage: { prompt_tokens: 100, completion_tokens: 5, cost: 0.01 } }), { status: 200 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }], usage: { prompt_tokens: 10, completion_tokens: 1 } }), { status: 200 });
+  };
+  const config = { appName: "Saywell", dev: true, baseUrl: "http://localhost:0", sessionSecret: "s", mail: { resendKey: "", from: "x" }, assembly: { key: "" }, adminEmails: [],
+    ai: { live: { provider: "openrouter", model: "anthropic/claude-haiku-5.5" }, debrief: { provider: "openrouter", model: "anthropic/claude-sonnet-5.5" }, providers: { openrouter: { key: "k", baseUrl: "https://openrouter.ai/api/v1", order: [] } } },
+    paddle: {}, plans: { free: { liveSessions: 3, liveSessionMinutes: 30, dictateMinutes: 60, aiBudgetUsd: 0.4 }, pro: { liveMinutes: 1200, dictateMinutes: 1200, aiBudgetUsd: 5 } },
+    fairUse: { warnAt: 0.8, freeMonthlyCapUsd: 25, speechUsdPerHour: 0.15, speakerLabelsUsdPerHour: 0.12 } };
+  const db = openDb(":memory:");
+  const { createServer } = await import("node:http");
+  const srv = createServer(createApp({ config, db, fetchImpl, log: () => {} })); await new Promise((r) => srv.listen(0, r));
+  const base = `http://localhost:${srv.address().port}`; config.baseUrl = base;
+  const start = await fetch(base + "/api/auth/start", { method: "POST", headers: { "Content-Type": "application/json", Origin: base }, body: JSON.stringify({ email: "f@example.com" }) }).then((r) => r.json());
+  const link = new URL(start.devLink);
+  const cookie = (await fetch(base + link.pathname + link.search, { redirect: "manual" })).headers.get("set-cookie").split(";")[0];
+  const call = (path, body) => fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json", Origin: base, Cookie: cookie }, body: JSON.stringify(body) });
+  const me = () => fetch(base + "/api/me", { headers: { Cookie: cookie } }).then((r) => r.json());
+  const user = db.userByEmail("f@example.com");
+  try {
+    assert.equal((await me()).fairUse.percent, 0);
+    assert.equal((await call("/api/brief", { pasted: "A calendar invite for a pitch on Friday" })).status, 200);
+    assert.equal((await call("/api/brief", { pasted: "A calendar invite for a pitch on Friday" })).status, 200);
+    assert.ok(Math.abs(db.userCost(user.id) - 0.30) < 1e-9, "OpenRouter's reported cost is charged to the person");
+    const m = await me();
+    assert.equal(m.fairUse.percent, 75);
+    assert.equal((await call("/api/brief", { pasted: "A calendar invite for a pitch on Friday" })).status, 200, "still under budget");
+    assert.equal((await me()).fairUse.warn, true);
+    const over = await call("/api/brief", { pasted: "A calendar invite for a pitch on Friday" });
+    assert.equal(over.status, 429, "cut off at the budget");
+    assert.match((await over.json()).error, /free AI allowance/);
+    // Live sessions: cards quietly pause instead of erroring.
+    const s = await call("/api/sessions/start", { kind: "live" }).then((r) => r.json());
+    const adv = await call("/api/advise", { sessionId: s.id, brief: {}, transcript: "x", shown: [] }).then((r) => r.json());
+    assert.equal(adv.skipped, "fair-use");
+    // Tokens without a reported cost are estimated from the model's price.
+    db.addUserCost("someone", "pro", 0);
+    assert.equal(db.planCost("free") > 0.44, true);
+  } finally { srv.closeAllConnections(); srv.close(); }
+});

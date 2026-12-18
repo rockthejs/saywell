@@ -33,6 +33,7 @@ function renderAccount() {
   $("#usagePanel").innerHTML = `<h3>This month</h3>
     <div class="label">Meetings</div>${bar(live.used, live.limit)}<div class="note" style="margin:0 0 12px">${live.kind === "sessions" ? `${live.used} of ${live.limit} free meetings used` : `${live.used} of ${live.limit} minutes used`}</div>
     <div class="label">Dictation</div>${bar(dict.used, dict.limit)}<div class="note" style="margin:0">${dict.used} of ${dict.limit} minutes used</div>
+    ${me.fairUse && !me.fairUse.unlimited ? `<div class="label" style="margin-top:12px">AI allowance</div>${bar(me.fairUse.percent, 100)}<div class="note" style="margin:0">${me.fairUse.percent}% used. Covers cards, summaries, prep, replies and debriefs. Resets on ${new Date(me.fairUse.resetsOn).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.</div>` : ""}
     ${me.periodEnd ? `<p class="note">Your plan renews on ${new Date(me.periodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</p>` : ""}`;
   const plans = $("#plans"); plans.innerHTML = "";
   for (const key of ["free", "pro", "team"]) {

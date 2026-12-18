@@ -38,7 +38,44 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
   const secure = config.baseUrl.startsWith("https://");
   const origin = () => new URL(config.baseUrl).origin;
   // Token counts per job and model, for working out the real cost per meeting hour. No content.
-  const track = (job) => (u) => { try { db.addAiUsage(job, u); } catch { /* never block a reply */ } };
+  // Fair use: every AI call is also charged to the person who made it, so nobody can cost more than they pay.
+  // OpenRouter reports the real cost; for other providers we estimate from tokens.
+  const PRICE_PER_M = [[/haiku/i, 1, 5], [/sonnet/i, 3, 15], [/opus/i, 15, 75]];
+  const estimate = ({ model = "", input = 0, output = 0 }) => {
+    const row = PRICE_PER_M.find(([re]) => re.test(model)) || [null, 3, 15];
+    return (input * row[1] + output * row[2]) / 1e6;
+  };
+  const cloudStreams = new Map();   // session id -> cloud speech streams in use, for fair use costing
+  const isAdmin = (user) => Boolean(user) && (config.adminEmails || []).includes(user.email);
+  const planOf = (user) => (client ? "client" : planFor(user));
+  const track = (job, user) => (u) => {
+    try { db.addAiUsage(job, u); } catch { /* never block a reply */ }
+    if (!user || client) return;
+    try { db.addUserCost(user.id, planOf(user), typeof u.cost === "number" && u.cost > 0 ? u.cost : estimate(u)); } catch { /* never block a reply */ }
+  };
+  function fairUse(user) {
+    if (client || isAdmin(user)) return { used: 0, budget: Infinity, ratio: 0, unlimited: true };
+    const plan = planOf(user);
+    const budget = plan === "free" ? config.plans.free.aiBudgetUsd : config.plans.pro.aiBudgetUsd;
+    if (typeof budget !== "number") return { used: 0, budget: Infinity, ratio: 0, unlimited: true };   // no budget configured
+    const used = db.userCost(user.id);
+    const freeCapHit = plan === "free" && db.planCost("free") >= (config.fairUse ? config.fairUse.freeMonthlyCapUsd : Infinity);
+    return { used, budget, ratio: budget ? used / budget : 1, plan, freeCapHit };
+  }
+  const resetsOn = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10); };
+  // grace lets a meeting that is already under way finish its debrief.
+  function requireBudget(user, grace = 1) {
+    const f = fairUse(user);
+    if (f.unlimited) return f;
+    if (f.freeCapHit) throw new HttpError(429, "Free AI features are busy this month. Upgrade to Pro to keep going.", { fairUse: true, upgrade: true });
+    if (f.ratio >= grace) {
+      throw new HttpError(429, f.plan === "free"
+        ? "You've used this month's free AI allowance. Upgrade to Pro, or it resets on " + resetsOn() + "."
+        : "You've reached this month's fair use allowance. It resets on " + resetsOn() + ".", { fairUse: true, upgrade: f.plan === "free" });
+    }
+    return f;
+  }
+  const overBudget = (user) => { try { requireBudget(user); return false; } catch { return true; } };
 
   const csp = [
     "default-src 'self'",
@@ -192,6 +229,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       appName: config.appName,
       isAdmin: (config.adminEmails || []).includes(user.email),
       pro: hasPro(user),
+      fairUse: (() => { const f = fairUse(user); return f.unlimited ? { unlimited: true } : { percent: Math.min(100, Math.round(f.ratio * 100)), resetsOn: resetsOn(), warn: f.ratio >= (config.fairUse ? config.fairUse.warnAt : 0.8) }; })(),
       userId: user.id
     };
   }
@@ -268,6 +306,12 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const elapsed = Math.max(0, Math.min(Number(seconds) || 0, (Date.now() - s.last_beat) / 1000 + 5, 120));
       db.beat(s.id, elapsed);
       db.addUsage(user.id, s.kind, elapsed);
+      // Cloud speech costs per hour of audio per stream; on-device speech is free.
+      const cloud = cloudStreams.get(s.id);
+      if (cloud && !client && config.fairUse) {
+        const perHour = cloud.streams * config.fairUse.speechUsdPerHour + cloud.labelled * config.fairUse.speakerLabelsUsdPerHour;
+        try { db.addUserCost(user.id, planOf(user), (perHour * elapsed) / 3600); } catch { /* never block */ }
+      }
       const r = rem(user, s.kind, s.seconds + elapsed);
       if (r.left <= 0) { db.endSession(s.id); throw new HttpError(402, "You've reached your limit, so this session has stopped.", { upgrade: r.plan === "free" }); }
       send(res, 200, { remainingSeconds: r.left });
@@ -293,7 +337,12 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       if (!config.assembly.key) throw new HttpError(503, "Speech service isn't configured on this server.");
       const r = rem(user, s.kind, s.seconds);
       if (r.left <= 0) throw new HttpError(402, "You've reached your limit.");
-      const url = await sttSocketUrl({ assembly: config.assembly, maxSessionSeconds: r.left, speakerLabels: config.assembly.speakerLabels && (stream === "them" || stream === "room"), fetchImpl });
+      requireBudget(user);
+      const labelled = Boolean(config.assembly.speakerLabels && (stream === "them" || stream === "room"));
+      const url = await sttSocketUrl({ assembly: config.assembly, maxSessionSeconds: r.left, speakerLabels: labelled, fetchImpl });
+      const c = cloudStreams.get(s.id) || { streams: 0, labelled: 0, seen: new Set() };
+      if (!c.seen.has(stream)) { c.seen.add(stream); c.streams += 1; if (labelled) c.labelled += 1; }
+      cloudStreams.set(s.id, c);
       send(res, 200, { url });
     },
 
@@ -303,6 +352,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const body = await readJson(req, 96 * 1024);
       activeSession(user, body.sessionId, "live");
       if (!allow(`advise:${user.id}`, 1, 6000)) return send(res, 200, { card: null, skipped: "rate" });
+      if (overBudget(user)) return send(res, 200, { card: null, skipped: "fair-use" });
       if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
       let knowledge = [];
       if (client) {
@@ -311,7 +361,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         try { knowledge = await client.knowledge(user, query); }
         catch (e) { log(JSON.stringify({ level: "warn", msg: "knowledge search failed", status: e.status })); }
       }
-      const text = await complete({ ai: config.ai, job: "live", system: ADVISOR_SYSTEM, user: advisorUser({ ...body, knowledge }), maxTokens: 300, fetchImpl, onUsage: track("live") });
+      const text = await complete({ ai: config.ai, job: "live", system: ADVISOR_SYSTEM, user: advisorUser({ ...body, knowledge }), maxTokens: 300, fetchImpl, onUsage: track("live", user) });
       const card = parseJsonReply(text);
       // Mark cards that drew on a company document so the card can say "From: <document>" rather than "From your notes".
       if (card && card.source && knowledge.length) {
@@ -330,9 +380,10 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const pasted = [String(body.pasted || "").trim(), docs].filter(Boolean).join("\n\n");
       if (pasted.length < 15 && !pdfs.length) throw new HttpError(400, "Paste a bit more, or add a file: an invite, an email or a description works well.");
       if (!allow(`brief:${user.id}`, 20, 60 * 60000)) throw new HttpError(429, "That's a lot of briefs this hour. Try again later.");
+      requireBudget(user);
       if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
       const prompt = briefUser({ pasted: pasted || "(see the attached files)", current: body.current || {} });
-      const text = await complete({ ai: config.ai, job: "live", system: BRIEF_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 1600, fetchImpl, onUsage: track("brief") });
+      const text = await complete({ ai: config.ai, job: "live", system: BRIEF_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 1600, fetchImpl, onUsage: track("brief", user) });
       const out = parseJsonReply(text);
       if (!out) throw new HttpError(502, "Couldn't make a brief from that. Try pasting it again.");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
@@ -351,18 +402,19 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       if (advert.length < 40 && !pdfs.length) throw new HttpError(400, "Add the job advert: paste it or add the file.");
       if (cv.length < 40 && !pdfs.length) throw new HttpError(400, "Add your CV: paste it or add the file.");
       if (!allow(`prep:${user.id}`, 6, 60 * 60000)) throw new HttpError(429, "That's a lot of interview prep this hour. Try again later.");
+      requireBudget(user);
       if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
       const company = String(body.company || "").replace(/\s+/g, " ").trim().slice(0, 80);
       // Only the company name goes to the web search, never the CV or the advert.
       let web = null;
       if (company && !client) {
         try {
-          web = await webLookup({ ai: config.ai, fetchImpl, onUsage: track("lookup"), maxResults: 5, maxTokens: 600,
+          web = await webLookup({ ai: config.ai, fetchImpl, onUsage: track("lookup", user), maxResults: 5, maxTokens: 600,
             question: `What are the most recent news stories about the company "${company}" (results, launches, leadership, funding, layoffs, controversies)? Give a date for each. Plain sentences, no em dashes.` });
         } catch { web = null; }
       }
       const prompt = prepUser({ advert, cv, extra, company, web });
-      const text = await complete({ ai: config.ai, job: "debrief", system: PREP_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 3500, fetchImpl, onUsage: track("prep") });
+      const text = await complete({ ai: config.ai, job: "debrief", system: PREP_SYSTEM, user: withFiles(prompt, pdfs), plugins: pdfs.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 3500, fetchImpl, onUsage: track("prep", user) });
       const out = parseJsonReply(text);
       if (!out || !out.brief) throw new HttpError(502, "Couldn't put the prep together. Try again.");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
@@ -389,9 +441,10 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const profile = String(body.profile || "").trim();
       if (chat.length < 10 && profile.length < 10 && !images.length) throw new HttpError(400, "Paste the chat or add screenshots of it first.");
       if (!allow(`dating:${user.id}`, 40, 60 * 60000)) throw new HttpError(429, "That's a lot of replies this hour. Try again later.");
+      requireBudget(user);
       if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
       const text = await complete({ ai: config.ai, job: "debrief", system: DATING_SYSTEM,
-        user: withFiles(datingUser({ chat, profile, about: body.about, aim: body.aim }), images), maxTokens: 1200, fetchImpl, onUsage: track("dating") });
+        user: withFiles(datingUser({ chat, profile, about: body.about, aim: body.aim }), images), maxTokens: 1200, fetchImpl, onUsage: track("dating", user) });
       const out = parseJsonReply(text);
       if (!out || !Array.isArray(out.replies)) throw new HttpError(502, "Couldn't write replies this time. Try again.");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
@@ -414,10 +467,11 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const parts = [...pdfParts(body.pdfs, "debrief"), ...imageParts(body.images, "debrief")];
       if (situation.length < 20 && !parts.length) throw new HttpError(400, "Say a bit more about the situation first.");
       if (!allow(`tricky:${user.id}`, 10, 60 * 60000)) throw new HttpError(429, "That's a lot of prep this hour. Try again later.");
+      requireBudget(user);
       if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
       const text = await complete({ ai: config.ai, job: "debrief", system: TRICKY_SYSTEM,
         user: withFiles(trickyUser({ situation, who: body.who, want: body.want, worry: body.worry, extra: textDocs(body.docs) }), parts),
-        plugins: parts.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 2500, fetchImpl, onUsage: track("tricky") });
+        plugins: parts.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 2500, fetchImpl, onUsage: track("tricky", user) });
       const out = parseJsonReply(text);
       if (!out || !out.brief) throw new HttpError(502, "Couldn't put the prep together. Try again.");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
@@ -438,8 +492,9 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const body = await readJson(req, 64 * 1024);
       activeSession(user, body.sessionId, "live");
       if (!allow(`summary:${user.id}`, 1, 30000)) return send(res, 200, { summary: null, skipped: "rate" });
+      if (overBudget(user)) return send(res, 200, { summary: null, skipped: "fair-use" });
       if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
-      const text = await complete({ ai: config.ai, job: "live", system: SUMMARY_SYSTEM, user: summaryUser(body), maxTokens: 500, fetchImpl, onUsage: track("summary") });
+      const text = await complete({ ai: config.ai, job: "live", system: SUMMARY_SYSTEM, user: summaryUser(body), maxTokens: 500, fetchImpl, onUsage: track("summary", user) });
       const out = parseJsonReply(text);
       const points = Array.isArray(out && out.points) ? out.points.map((x) => String(x).slice(0, 300)).filter(Boolean).slice(0, 6) : [];
       const terms = Array.isArray(out && out.terms) ? out.terms
@@ -454,6 +509,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const body = await readJson(req, 32 * 1024);
       activeSession(user, body.sessionId, "live");
       if (!allow(`explain:${user.id}`, 20, 60 * 60000)) throw new HttpError(429, "That's a lot of look-ups this hour. Try again later.");
+      requireBudget(user);
       if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
       const term = String(body.term || "").trim().slice(0, 60);
       if (!term) throw new HttpError(400, "Nothing to explain.");
@@ -461,14 +517,14 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       let web = null;
       const wantsWeb = !client && body.kind !== "number";
       if (wantsWeb) {
-        try { web = await webLookup({ ai: config.ai, query: term, fetchImpl, onUsage: track("lookup") }); }
+        try { web = await webLookup({ ai: config.ai, query: term, fetchImpl, onUsage: track("lookup", user) }); }
         catch (e) { log(JSON.stringify({ level: "warn", msg: "web lookup failed", status: e.status })); }
       }
       let knowledge = [];
       if (client) { try { knowledge = await client.knowledge(user, term); } catch { /* fine without */ } }
       const notes = knowledge.length ? `${body.brief && body.brief.notes ? body.brief.notes + "\n" : ""}${knowledge.slice(0, 3).map((k) => `${k.source}: ${String(k.text).slice(0, 500)}`).join("\n")}` : undefined;
       const text = await complete({ ai: config.ai, job: "live", system: EXPLAIN_SYSTEM,
-        user: explainUser({ brief: notes ? { ...body.brief, notes } : body.brief, term, context: body.context, web }), maxTokens: 300, fetchImpl, onUsage: track("explain") });
+        user: explainUser({ brief: notes ? { ...body.brief, notes } : body.brief, term, context: body.context, web }), maxTokens: 300, fetchImpl, onUsage: track("explain", user) });
       const out = parseJsonReply(text) || {};
       const clean = (v) => String(v || "").slice(0, 400);
       send(res, 200, { term, what: clean(out.what), why: clean(out.why), ask: clean(out.ask),
@@ -480,6 +536,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const user = requireUser(req);
       const body = await readJson(req, 900 * 1024);
       if (!allow(`debrief:${user.id}`, 6, 60 * 60000)) throw new HttpError(429, "Too many debriefs this hour. Try again later.");
+      requireBudget(user, 1.15);   // let the meeting they've just had get its debrief
       if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
       res.statusCode = 200;
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -498,12 +555,12 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
           for (let i = 0; i < parts.length; i += 3) {
             await Promise.all(parts.slice(i, i + 3).map(async (part, j) => {
               try {
-                sectionNotes[i + j] = await complete({ ai: config.ai, job: "live", system: SECTION_SYSTEM, user: sectionUser({ brief: body.brief, part, index: i + j, total: parts.length }), maxTokens: 400, fetchImpl, onUsage: track("debrief-notes") });
+                sectionNotes[i + j] = await complete({ ai: config.ai, job: "live", system: SECTION_SYSTEM, user: sectionUser({ brief: body.brief, part, index: i + j, total: parts.length }), maxTokens: 400, fetchImpl, onUsage: track("debrief-notes", user) });
               } catch { sectionNotes[i + j] = "(notes for this part are missing)"; }
             }));
           }
         }
-        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser({ ...body, sectionNotes }), maxTokens: 900, fetchImpl, onText: write, onUsage: track("debrief") });
+        await stream({ ai: config.ai, job: "debrief", system: DEBRIEF_SYSTEM, user: debriefUser({ ...body, sectionNotes }), maxTokens: 900, fetchImpl, onText: write, onUsage: track("debrief", user) });
       } catch { ok = false; try { res.write("\n\n[The debrief stopped early. Try again.]"); } catch { /* gone */ } }
       if (client && body.save) {
         // Client edition: save transcript, cards and debrief for management, even if the debrief failed.
@@ -559,7 +616,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     "GET /api/admin/stats": async (req, res) => {
       const user = requireUser(req);
       if (!(config.adminEmails || []).includes(user.email)) throw new HttpError(403, "Admins only.");
-      send(res, 200, { ...db.stats(), aiUsage: db.aiUsage(), aiPrices: config.aiPrices || {}, feedback: db.feedbackSummary(), ai: { live: config.ai.live, debrief: config.ai.debrief } });
+      send(res, 200, { ...db.stats(), planCosts: db.planCosts(), topUserCosts: db.topUserCosts(), fairUse: { freeBudget: config.plans.free.aiBudgetUsd, proBudget: config.plans.pro.aiBudgetUsd, freeCap: config.fairUse ? config.fairUse.freeMonthlyCapUsd : null }, aiUsage: db.aiUsage(), aiPrices: config.aiPrices || {}, feedback: db.feedbackSummary(), ai: { live: config.ai.live, debrief: config.ai.debrief } });
     },
 
     "POST /api/billing/portal": async (req, res) => {

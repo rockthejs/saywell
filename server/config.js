@@ -77,8 +77,16 @@ export const config = {
 
   // Fair-use limits, per calendar month.
   plans: {
-    free: { liveSessions: 3, liveSessionMinutes: 30, dictateMinutes: 60 },
-    pro:  { liveMinutes: Number(env.PRO_LIVE_MINUTES || 1200), dictateMinutes: Number(env.PRO_DICTATE_MINUTES || 1200) }
+    free: { liveSessions: 3, liveSessionMinutes: 30, dictateMinutes: 60, aiBudgetUsd: Number(env.FREE_AI_BUDGET_USD || 0.4) },
+    pro:  { liveMinutes: Number(env.PRO_LIVE_MINUTES || 1200), dictateMinutes: Number(env.PRO_DICTATE_MINUTES || 1200), aiBudgetUsd: Number(env.PRO_AI_BUDGET_USD || 5) }
+  },
+  // Fair use. A Pro month nets about £9 after VAT and Paddle's fee, so each person's AI and cloud speech
+  // cost is capped well inside that. Free users together are capped too, as a backstop against abuse.
+  fairUse: {
+    warnAt: 0.8,
+    freeMonthlyCapUsd: Number(env.FREE_MONTHLY_CAP_USD || 25),
+    speechUsdPerHour: Number(env.SPEECH_USD_PER_HOUR || 0.15),
+    speakerLabelsUsdPerHour: Number(env.SPEAKER_LABELS_USD_PER_HOUR || 0.12)
   }
 };
 

@@ -90,7 +90,7 @@ You need a valid email address. Keep access to that email secure, because sign-i
 - **Billing:** paid plans are billed monthly in advance and renew automatically each month until you cancel. Prices include VAT or sales tax where it applies, calculated by Paddle at checkout.
 - **Cancelling:** you can cancel at any time from Account, then Manage billing and invoices, or through [paddle.net](https://paddle.net). You keep paid features until the end of the month you've paid for, and you won't be charged again.
 - **Refunds:** see our [refund policy](/refunds).
-- **Limits:** usage limits reset each month. If usage looks automated or abusive we may contact you or limit it.
+- **Limits:** usage limits reset each month. Each plan also includes a monthly fair use allowance for AI features (cards, summaries, look-ups, prep, replies and debriefs), which covers normal use comfortably; your Account page shows how much you have used. If you reach it, AI features pause until the next month while the transcript keeps working. If usage looks automated or abusive we may contact you or limit it.
 - **Price changes:** we'll tell you at least 30 days before a price change applies to you, and you can cancel before it does.
 
 ## 4. Acceptable use

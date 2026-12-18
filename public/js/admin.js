@@ -18,6 +18,11 @@ api("/api/admin/stats").then((s) => {
     <div class="panel"><h3>AI</h3><p class="muted" style="margin:0">Live cards: ${esc(s.ai.live.provider)} / ${esc(s.ai.live.model)} · Debriefs: ${esc(s.ai.debrief.provider)} / ${esc(s.ai.debrief.model)}</p></div>
     <div class="panel"><h3>AI cost in ${esc(s.month)}</h3>${ai.length ? table(ai, [["job", "Job"], ["model", "Model"], ["calls", "Calls"], ["input", "Tokens in"], ["output", "Tokens out"], ["usd", "Cost"]]) : '<p class="muted">No AI calls yet this month.</p>'}
       <p class="note">${esc(perHour)} Speech costs are separate: on-device speech is free; AssemblyAI is billed by them.</p></div>
+    <div class="panel"><h3>Fair use in ${esc(s.month)}</h3>
+      <p class="note" style="margin-top:0">Each person's AI and cloud speech cost is capped: Free at $${esc(s.fairUse.freeBudget)} a month, Pro at $${esc(s.fairUse.proBudget)} (a Pro month nets about £9 after VAT and Paddle). All free users together are capped at $${esc(s.fairUse.freeCap)}. Admins aren't capped.</p>
+      ${table((s.planCosts || []).map((p) => ({ ...p, usd: "$" + p.cost.toFixed(2) })), [["plan", "Plan"], ["usd", "Cost so far"]])}
+      <p class="note">Costliest people this month:</p>
+      ${table((s.topUserCosts || []).map((u) => ({ ...u, usd: "$" + u.cost.toFixed(3) })), [["email", "Email"], ["calls", "Calls"], ["usd", "Cost"]])}</div>
     <div class="panel"><h3>Users by plan</h3>${table(s.usersByPlan, [["plan", "Plan"], ["n", "Users"]])}</div>
     <div class="panel"><h3>Usage in ${esc(s.month)}</h3>${table(usage, [["kind", "Tool"], ["hours", "Hours"], ["sessions", "Sessions"], ["users", "Users"]])}
       <p class="note">Heaviest meeting users this month (minutes): ${s.heavyUsers.join(", ") || "none"}</p></div>

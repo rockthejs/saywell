@@ -463,9 +463,12 @@ export function usageLine(me = account) {
   account = me;
   const u = me.usage.live;
   if (u.kind === "unlimited") { $("#liveUsage").textContent = ""; return; }
-  $("#liveUsage").textContent = u.kind === "sessions"
+  const f = me.fairUse && !me.fairUse.unlimited ? me.fairUse : null;
+  $("#liveUsage").textContent = (u.kind === "sessions"
     ? `Free plan: ${Math.max(0, u.limit - u.used)} of ${u.limit} meetings left this month, up to ${u.sessionMinutes} minutes each.`
-    : `${Math.max(0, u.limit - u.used)} of ${u.limit} meeting minutes left this month.`;
+    : `${Math.max(0, u.limit - u.used)} of ${u.limit} meeting minutes left this month.`)
+    + (f && f.percent >= 100 ? ` You've used this month's AI allowance; it resets on ${new Date(f.resetsOn).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.`
+      : f && f.warn ? ` You've used ${f.percent}% of this month's AI allowance.` : "");
 }
 
 const show = (state) => {
@@ -631,10 +634,11 @@ async function askAdviser(hint) {
   M.engine.markLLM(t);
   M.thinking = true; renderHud();
   try {
-    const { card } = await api("/api/advise", {
+    const { card, skipped } = await api("/api/advise", {
       sessionId: M.sessionId, brief: M.brief, mode: M.mode,
       transcript: M.engine.transcript(60), shown: M.engine.cards.map((c) => c.text), hint
     });
+    if (skipped === "fair-use" && M && !M.fairUseNoted) { M.fairUseNoted = true; toast("You've reached this month's AI allowance, so AI cards have paused. The transcript and rule-based nudges carry on."); }
     if (M && M.state === "live") { const c = M.engine.acceptAICard(card, M.now()); if (c) addCard(c); }
   } catch (e) {
     if (e.status === 503) toast("AI cards aren't available right now. Rule-based nudges still work.");
