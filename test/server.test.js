@@ -45,7 +45,7 @@ const config = {
   assembly: { key: "aai", zone: "eu", model: "universal-streaming-english", speakerLabels: false },
   ai: { live: { provider: "anthropic", model: "claude-haiku-5-5" }, debrief: { provider: "anthropic", model: "claude-sonnet-5-5" }, providers: { anthropic: { key: "ant" } } },
   paddle: { env: "sandbox", apiKey: "pdl", clientToken: "ctok", webhookSecret: "whsec", pricePro: "pri_pro", priceTeam: "pri_team" },
-  plans: { free: { liveSessions: 3, liveSessionMinutes: 45, dictateMinutes: 60 }, pro: { liveMinutes: 1200, dictateMinutes: 1200 } }
+  plans: { free: { liveSessions: 3, liveSessionMinutes: 45, dictateMinutes: 60, allowances: { dating: { limit: 5, per: "day" }, tricky: { limit: 3, per: "month" }, prep: { limit: 1, per: "month" } } }, pro: { liveMinutes: 1200, dictateMinutes: 1200 } }
 };
 
 let server, base, db, cookie = "";
@@ -138,16 +138,32 @@ test("live session: token, advise, debrief, and nothing logged", async () => {
   assert.equal(sentPdf.messages[0].content[1].type, "document");
   assert.equal((await api("POST", "/api/brief", { pdfs: [{ name: "x.pdf", data: "not base64!!" }] })).status, 400);
 
-  // Pro modes: locked for free users, open for admins (so they can be tried before billing is live).
-  assert.equal((await api("POST", "/api/dating", { chat: "hey, what do you do for fun?" })).status, 402);
-  assert.equal((await api("POST", "/api/tricky", { situation: "Asking my manager for a pay rise after a year of extra work." })).status, 402);
-  assert.equal((await api("GET", "/api/me")).json.pro, false);
+  // Free allowances: dating and tricky talk are open to free users up to a limit; one interview prep a month.
+  const prepAgain = await api("POST", "/api/prep", { company: "Acme", advert: "Solutions Architect at Acme. Must know local AI deployment and client workshops.", cv: "John Dang. AI Solutions Architect. Rendersafe local AI rollout, air-gapped, two weeks." });
+  assert.equal(prepAgain.status, 402, "one free interview prep a month");
+  assert.match(prepAgain.json.error, /go Pro/);
+  const me0 = (await api("GET", "/api/me")).json;
+  assert.equal(me0.pro, false);
+  assert.equal(me0.allowances.prep.left, 0);
+  assert.deepEqual([me0.allowances.dating.limit, me0.allowances.dating.per], [5, "day"]);
+  const freeCalls = calls.length;
+  const freeDate = await api("POST", "/api/dating", { chat: "Them: hey, what do you do for fun?" });
+  assert.equal(freeDate.status, 200, "free users get dating replies");
+  assert.equal(JSON.parse(calls[freeCalls].body).model, "claude-haiku-5-5", "free replies use the fast model");
+  for (let i = 0; i < 4; i++) assert.equal((await api("POST", "/api/dating", { chat: "Them: hey, what do you do for fun?" })).status, 200);
+  const sixth = await api("POST", "/api/dating", { chat: "Them: hey, what do you do for fun?" });
+  assert.equal(sixth.status, 402, "five free replies a day");
+  assert.match(sixth.json.error, /More tomorrow/);
+  assert.equal((await api("POST", "/api/tricky", { situation: "Asking my manager for a pay rise after a year of extra work." })).status, 200, "free users get tricky talk prep");
+  assert.equal((await api("GET", "/api/me")).json.allowances.tricky.left, 2);
   config.adminEmails = ["john@example.com"];
   assert.equal((await api("GET", "/api/me")).json.pro, true);
   const nCalls = calls.length;
   const dating = await api("POST", "/api/dating", { chat: "Them: you run a gym?", images: [{ name: "chat.jpg", type: "image/jpeg", data: Buffer.from("fakejpeg").toString("base64") }] });
-  assert.equal(dating.status, 200);
+  assert.equal(dating.status, 200, "Pro has no daily limit");
+  assert.equal(JSON.parse(calls[nCalls].body).model, "claude-sonnet-5-5", "Pro replies use the sharper model");
   assert.equal(dating.json.replies.length, 3);
+  assert.deepEqual((await api("GET", "/api/me")).json.allowances, {}, "no allowances shown to Pro");
   assert.match(dating.json.read, /gym, pick that up/, "no em dashes");
   assert.equal(JSON.parse(calls[nCalls].body).messages[0].content[1].type, "image", "screenshots reach the model as images");
   assert.equal(dating.json.temperature.level, "warming");

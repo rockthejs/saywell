@@ -54,9 +54,9 @@
         </div>
         <div class="tiles opts" id="tiles">
           <button type="button" class="tile opt" data-c="meeting"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-meeting"/></svg><b>Meeting</b><span class="t-sub">Live help on a call</span><span class="t-go" aria-hidden="true">→</span></button>
-          <button type="button" class="tile opt" data-c="interview"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-interview"/></svg><b>Job interview</b><span class="t-sub">Prep, then live help</span><span class="t-go" aria-hidden="true">→</span></button>
-          <button type="button" class="tile opt pro-mode" data-c="tricky"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-tricky"/></svg><b>Tricky talk <span class="pro-tag">Pro</span></b><span class="t-sub">Pay, feedback, disputes</span><span class="t-go" aria-hidden="true">→</span></button>
-          <button type="button" class="tile opt pro-mode" data-c="dating"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-dating"/></svg><b>Dating <span class="pro-tag">Pro</span></b><span class="t-sub">Replies and your score</span><span class="t-go" aria-hidden="true">→</span></button>
+          <button type="button" class="tile opt" data-c="interview"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-interview"/></svg><b>Job interview <span class="chip" data-chip="prep" hidden></span></b><span class="t-sub">Prep, then live help</span><span class="t-go" aria-hidden="true">→</span></button>
+          <button type="button" class="tile opt" data-c="tricky"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-tricky"/></svg><b>Tricky talk <span class="chip" data-chip="tricky" hidden></span></b><span class="t-sub">Pay, feedback, disputes</span><span class="t-go" aria-hidden="true">→</span></button>
+          <button type="button" class="tile opt" data-c="dating"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-dating"/></svg><b>Dating <span class="chip" data-chip="dating" hidden></span></b><span class="t-sub">Replies and your score</span><span class="t-go" aria-hidden="true">→</span></button>
           <button type="button" class="tile opt" data-c="listen"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-listen"/></svg><b>Listen and learn</b><span class="t-sub">Podcasts and talks</span><span class="t-go" aria-hidden="true">→</span></button>
           <a class="tile opt quiet" href="#dictate"><svg class="t-svg" aria-hidden="true"><use href="/icons/sprite.svg#i-dictate"/></svg><b>Dictate</b><span class="t-sub">Speak, get clean text</span><span class="t-go" aria-hidden="true">→</span></a>
         </div>
@@ -83,8 +83,8 @@
               <div class="seg" id="afMode" role="group" aria-label="What are you preparing for?">
                 <button type="button" data-m="meeting" aria-pressed="true">Meeting</button>
                 <button type="button" data-m="interview" aria-pressed="false">Job interview</button>
-                <button type="button" data-m="tricky" aria-pressed="false" class="pro-mode">Tricky talk <span class="pro-tag">Pro</span></button>
-                <button type="button" data-m="dating" aria-pressed="false" class="pro-mode">Dating <span class="pro-tag">Pro</span></button>
+                <button type="button" data-m="tricky" aria-pressed="false">Tricky talk</button>
+                <button type="button" data-m="dating" aria-pressed="false">Dating</button>
               </div>
             </div>
 
@@ -112,6 +112,7 @@
                 <div class="drop" data-drop="cv"><input type="file" id="cvFiles" multiple hidden>
                   <button class="btn ghost" type="button" data-pick="cvFiles">Add file</button><ul class="file-chips" id="cvFileList"></ul></div>
                 <label class="check"><input type="checkbox" id="rememberCv"> Remember my CV on this device</label></div>
+              <p class="allow-line" data-allow="prep" hidden></p>
               <div class="autofill-row">
                 <button class="btn" type="button" id="prepBtn">Prepare me</button>
                 <button class="btn ghost" type="button" id="prepUndo" hidden>Undo</button>
@@ -120,8 +121,7 @@
             </div>
 
             <div id="afTricky" class="stack" style="gap:10px" hidden>
-              <div class="pro-lock" hidden><strong>Tricky conversations are part of Pro.</strong> Prep for a pay rise, hard feedback, a dispute or a difficult personal talk, then get live help during it. <a class="btn" href="#account">See plans</a></div>
-              <fieldset class="pro-fields stack" style="gap:10px">
+              <fieldset class="stack" style="gap:10px">
                 <div class="field"><label for="trSituation">What's the situation?</label>
                   <textarea id="trSituation" rows="4" placeholder="I want to ask my manager for a pay rise. I've taken on the team lead work since March but my salary hasn't changed in two years."></textarea></div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -131,6 +131,7 @@
                 <div class="field"><label for="trWorry">What are you worried they'll say?</label><input type="text" id="trWorry" placeholder="There's no budget this year"></div>
                 <div class="drop" data-drop="tricky"><input type="file" id="trFiles" multiple hidden>
                   <button class="btn ghost" type="button" data-pick="trFiles">Add files</button><span class="note">Emails, contracts, screenshots.</span><ul class="file-chips" id="trFileList"></ul></div>
+                <p class="allow-line" data-allow="tricky" hidden></p>
                 <div class="autofill-row">
                   <button class="btn" type="button" id="trBtn">Prepare me</button>
                   <span class="note" id="trNote" aria-live="polite">You'll get an opening line, their likely pushback and your limits. The brief fills in for live help during the conversation.</span>
@@ -139,8 +140,7 @@
             </div>
 
             <div id="afDating" class="stack" style="gap:10px" hidden>
-              <div class="pro-lock" hidden><strong>Dating messages are part of Pro.</strong> Add screenshots of a match's profile and your chat, and get three replies that sound like you, plus when and how to ask them out. <a class="btn" href="#account">See plans</a></div>
-              <fieldset class="pro-fields stack" style="gap:10px">
+              <fieldset class="stack" style="gap:10px">
                 <div class="field"><label for="dtChat">Your chat so far</label>
                   <textarea id="dtChat" rows="4" placeholder="Paste the messages, or add screenshots of the chat and their profile below."></textarea></div>
                 <div class="drop" data-drop="dating"><input type="file" id="dtFiles" multiple hidden>
@@ -152,6 +152,7 @@
                     <select id="dtAim"><option>Get to a first date</option><option>Keep the chat going</option><option>Restart a chat that went quiet</option><option>Reply to something tricky</option></select></div>
                   <div class="field"><label for="dtAbout">About you <span class="muted">(optional)</span></label><input type="text" id="dtAbout" placeholder="Martial arts coach, songwriter, Manchester"></div>
                 </div>
+                <p class="allow-line" data-allow="dating" hidden></p>
                 <div class="autofill-row">
                   <button class="btn" type="button" id="dtBtn">Get replies</button>
                   <span class="note" id="dtNote" aria-live="polite">Screenshots are read and not kept.</span>
@@ -378,7 +379,7 @@
     <div class="stack">
       <div class="panel" id="usagePanel"></div>
       <div class="plans" id="plans"></div>
-      <p class="note" id="planTerms" style="margin:0">Paid plans renew monthly until you cancel. By upgrading you agree to our <a href="/terms" target="_blank">terms</a> and <a href="/refunds" target="_blank">refund policy</a> (30-day money-back guarantee). Payments are handled by Paddle.com, our Merchant of Record. <a href="/privacy" target="_blank">Privacy</a>.</p>
+      <p class="note" id="planTerms" style="margin:0">Pro renews each month or year until you cancel. By upgrading you agree to our <a href="/terms" target="_blank">terms</a> and <a href="/refunds" target="_blank">refund policy</a> (30-day money-back guarantee). Payments are handled by Paddle.com, our Merchant of Record. <a href="/privacy" target="_blank">Privacy</a>.</p>
       <div class="msg" id="billMsg" role="status"></div>
       <div class="panel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
         <button class="btn ghost" type="button" id="manageBilling" hidden>Manage billing and invoices</button>

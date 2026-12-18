@@ -59,6 +59,13 @@ export function openDb(path) {
       calls INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (user_id, month)
     );
+    CREATE TABLE IF NOT EXISTS feature_use (
+      user_id TEXT NOT NULL,
+      feature TEXT NOT NULL,
+      period TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, feature, period)
+    );
     CREATE TABLE IF NOT EXISTS plan_cost (
       month TEXT NOT NULL,
       plan TEXT NOT NULL,
@@ -175,6 +182,12 @@ export function openDb(path) {
          ON CONFLICT(user_id, month) DO UPDATE SET cost = cost + excluded.cost, calls = calls + 1`).run(String(userId), month(), c);
       q(`INSERT INTO plan_cost (month, plan, cost) VALUES (?, ?, ?)
          ON CONFLICT(month, plan) DO UPDATE SET cost = cost + excluded.cost`).run(month(), String(plan), c);
+    },
+    // Free allowances: how many times someone used a feature in a day or month. Counts only, no content.
+    featureUsed: (userId, feature, period) => (q("SELECT count FROM feature_use WHERE user_id = ? AND feature = ? AND period = ?").get(String(userId), String(feature), String(period)) || { count: 0 }).count,
+    addFeatureUse(userId, feature, period) {
+      q(`INSERT INTO feature_use (user_id, feature, period, count) VALUES (?, ?, ?, 1)
+         ON CONFLICT(user_id, feature, period) DO UPDATE SET count = count + 1`).run(String(userId), String(feature), String(period));
     },
     userCost: (userId, m = month()) => (q("SELECT cost FROM user_cost WHERE user_id = ? AND month = ?").get(String(userId), m) || { cost: 0 }).cost,
     planCost: (plan, m = month()) => (q("SELECT cost FROM plan_cost WHERE plan = ? AND month = ?").get(String(plan), m) || { cost: 0 }).cost,

@@ -6,8 +6,8 @@ import { initMeetings, showMeetings } from "./meetings.js";
 
 let me = null;
 const PLAN_COPY = {
-  free: { name: "Free", price: "£0", per: "", bullets: ["3 conversations a month, up to 30 minutes each", "Job interview prep with company news", "Debrief and score after every conversation", "60 minutes of dictation"] },
-  pro:  { name: "Pro", price: "£12", per: "a month", bullets: ["20 hours of live help a month", "Tricky talk and Dating, with chat temperature and texting score", "High-accuracy speech", "20 hours of dictation", "A generous monthly AI allowance (fair use)"] }
+  free: { name: "Free", price: "£0", per: "", bullets: ["3 live conversations a month, up to 30 minutes each", "Dating replies and your texting score, 5 a day", "1 job interview prep a month, with company news", "3 Tricky talk preps a month", "Debrief and score after every conversation", "60 minutes of dictation"] },
+  pro:  { name: "Pro", price: "£19", per: "a month", yearly: "£120", bullets: ["20 hours of live help a month", "Unlimited interview prep, Tricky talk and Dating replies", "Sharper AI for replies, plus high-accuracy speech", "20 hours of dictation", "A generous monthly AI allowance (fair use)"] }
 };
 
 function route() {
@@ -49,7 +49,7 @@ function renderAccount() {
     const div = document.createElement("div");
     div.className = "plan-card " + key + (current ? " current" : "");
     div.innerHTML = `<div class="plan-top"><h3>${key === "pro" ? '<span class="strike">Free</span> ' : ""}${p.name}</h3>${current ? '<span class="plan-flag">Your plan</span>' : key === "pro" ? '<span class="plan-flag">Everything unlocked</span>' : ""}</div>
-      <div class="price">${p.price}<small> ${p.per || "forever"}</small></div>
+      <div class="price">${p.price}<small> ${p.per || "forever"}</small></div>${p.yearly ? `<p class="price-alt">or ${p.yearly} a year, about £10 a month</p>` : ""}
       <ul>${p.bullets.map((b) => `<li>${tick}<span>${esc(b)}</span></li>`).join("")}</ul>`;
     if (key === "pro") {
       const foot = document.createElement("div"); foot.className = "plan-foot";
@@ -58,10 +58,16 @@ function renderAccount() {
       else {
         const ready = !!(me.paddle.pricePro && me.paddle.clientToken);
         const b = document.createElement("button"); b.className = "btn plan-cta"; b.type = "button";
-        b.textContent = ready ? "Get Pro for £12 a month" : "Pro opens soon";
+        b.textContent = ready ? "Get Pro for £19 a month" : "Pro opens soon";
         b.disabled = !ready;
         b.addEventListener("click", () => checkout(me.paddle.pricePro));
         foot.append(b);
+        if (ready && me.paddle.priceProYearly) {
+          const y = document.createElement("button"); y.className = "btn ghost plan-cta-alt"; y.type = "button";
+          y.textContent = "Or £120 a year (save £108)";
+          y.addEventListener("click", () => checkout(me.paddle.priceProYearly));
+          foot.append(y);
+        }
         const n = document.createElement("p"); n.textContent = "30-day money-back guarantee. Cancel any time."; foot.append(n);
       }
       div.append(foot);

@@ -95,12 +95,42 @@ function setAfMode(m) {
   $("#setupGrid").classList.toggle("solo", m === "dating");
   store.set("afMode", m);
 }
+// Pro sees "Unlocked" on the features free users get a taste of; free users see what's left.
+const ALLOW_CHIP = {
+  dating: (a) => a.left === a.limit ? `${a.limit} free a day` : a.left ? `${a.left} left today` : "None left today",
+  tricky: (a) => a.left === a.limit ? `${a.limit} free a month` : a.left ? `${a.left} left this month` : "None left this month",
+  prep: (a) => a.left ? `${a.left} free prep` : "Free prep used"
+};
+const ALLOW_LINE = {
+  dating: (a) => a.left ? `${a.left} of ${a.limit} free replies left today. Pro has no daily limit and a sharper model.` : `That's today's ${a.limit} free replies. More tomorrow, or go Pro for no limit.`,
+  tricky: (a) => a.left ? `${a.left} of ${a.limit} free tricky talk preps left this month. Unlimited on Pro.` : `You've used this month's ${a.limit} free preps. Unlimited on Pro.`,
+  prep: (a) => a.left ? `Your free interview prep for this month, with the latest company news. Unlimited on Pro.` : `You've used this month's free interview prep. Unlimited on Pro.`
+};
 export function applyPro(me = account) {
-  const pro = Boolean(me && me.pro);
+  if (!me) return;
+  const pro = Boolean(me.pro), allow = me.allowances || {};
   document.body.classList.toggle("no-pro", !pro);
-  $$(".pro-lock").forEach((el) => { el.hidden = pro; });
-  $$(".pro-fields").forEach((el) => { el.disabled = !pro; });
+  $$("[data-chip]").forEach((el) => {
+    const f = el.dataset.chip, a = allow[f];
+    if (me.edition === "client") { el.hidden = true; return; }
+    el.hidden = false;
+    el.className = "chip " + (pro ? "unlocked" : a && !a.left ? "empty" : "free");
+    el.textContent = pro ? "Unlocked" : a ? ALLOW_CHIP[f](a) : "";
+    if (!pro && !a) el.hidden = true;
+  });
+  $$("[data-allow]").forEach((el) => {
+    const f = el.dataset.allow, a = allow[f];
+    el.hidden = pro || !a;
+    if (!el.hidden) { el.innerHTML = esc(ALLOW_LINE[f](a)) + (a.left ? "" : ' <a href="#account">See Pro</a>'); el.classList.toggle("empty", !a.left); }
+  });
 }
+async function refreshAllowances() {
+  try { const fresh = await api("/api/me"); account.allowances = fresh.allowances; account.pro = fresh.pro; applyPro(account); } catch { /* not important */ }
+}
+const showErr = (note, e, fallback) => {
+  if (e.status === 402) { note.innerHTML = `${esc(e.message)} <a href="#account">See Pro</a>`; refreshAllowances(); }
+  else note.textContent = e.message || fallback;
+};
 function flashBrief() {
   ["#goal", "#notes", "#ourSide", "#theirSide"].forEach((sel) => { const el = $(sel); el.classList.remove("just-filled"); void el.offsetWidth; el.classList.add("just-filled"); });
 }
@@ -169,8 +199,9 @@ async function prepInterview() {
     $("#prepUndo").hidden = false;
     note.textContent = company && !r.searched ? "Done, but the news search didn't work this time. Check the brief below." : "Done. Your prep is below, and the brief is filled in.";
     $("#prepSheet").scrollIntoView({ behavior: "smooth", block: "start" });
+    refreshAllowances();
   } catch (e) {
-    note.textContent = e.message || "Couldn't prepare that. Try again.";
+    showErr(note, e, "Couldn't prepare that. Try again.");
   } finally { clearInterval(tick); btn.disabled = false; btn.textContent = "Prepare me"; }
 }
 
@@ -212,8 +243,9 @@ async function trickyPrep() {
     renderPrep(lastPrep);
     note.textContent = "Done. Your prep is below, and the brief is filled in for live help during the conversation.";
     $("#prepSheet").scrollIntoView({ behavior: "smooth", block: "start" });
+    refreshAllowances();
   } catch (e) {
-    note.textContent = e.message || "Couldn't prepare that. Try again.";
+    showErr(note, e, "Couldn't prepare that. Try again.");
   } finally { btn.disabled = false; btn.textContent = "Prepare me"; }
 }
 function renderTricky(r) {
@@ -248,8 +280,9 @@ async function datingReplies() {
     const r = await api("/api/dating", { chat, profile, about: $("#dtAbout").value.trim(), aim: $("#dtAim").value, docs: f.docs, images: f.images });
     renderDating(r);
     note.textContent = "Pick one, make it yours, and send it from the app.";
+    refreshAllowances();
   } catch (e) {
-    note.textContent = e.message || "Couldn't write replies this time. Try again.";
+    showErr(note, e, "Couldn't write replies this time. Try again.");
   } finally { btn.disabled = false; btn.textContent = "Get new replies"; }
 }
 const TEMP = {

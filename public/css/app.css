@@ -243,7 +243,6 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 
 /* Pro modes: tricky conversations and dating messages */
 .pro-tag { font: 600 9px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; padding: 3px 5px; border-radius: 6px; background: #f5c451; color: #121414; margin-left: 4px; vertical-align: 1px; }
-.no-pro .pro-mode { opacity: .55; }
 .pro-lock { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--paper); border: 1px solid var(--rule); font-size: 14px; }
 .pro-lock .btn { white-space: nowrap; }
 .pro-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -344,7 +343,6 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .redline del { color: var(--strike); text-decoration-thickness: 2px; background: var(--strike-wash); border-radius: 3px; padding: 0 3px; justify-self: start; }
 .redline ins { color: var(--insert); text-decoration: none; background: var(--insert-wash); border-radius: 3px; padding: 1px 3px; justify-self: start; font-weight: 500; }
 .tile:hover .redline, .tile:focus-visible .redline { border-color: var(--insert); }
-.no-pro .tile.pro-mode { opacity: .72; }
 @media (max-width: 640px) {
   .tiles { grid-template-columns: 1fr; }
   .home-hero h1 { font-size: 44px; }
@@ -427,6 +425,8 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .plan-card.pro h3 .strike { color: color-mix(in srgb, var(--sheet) 55%, transparent); font-weight: 600; }
 .plan-flag { font: 500 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; padding: 7px 10px; border-radius: 99px; border: 1px solid currentColor; opacity: .8; }
 .plan-card .price { font: 800 54px/1 var(--font-display); letter-spacing: -.03em; margin: 18px 0 20px; }
+.plan-card .price-alt { margin: -12px 0 20px; font-size: 14px; opacity: .7; }
+.plan-cta-alt { width: 100%; justify-content: center; margin-top: 8px; color: inherit; border-color: color-mix(in srgb, currentColor 35%, transparent); }
 .plan-card .price small { font: 500 15px var(--font-body); letter-spacing: 0; opacity: .65; }
 .plan-card ul { list-style: none; padding: 0; margin: 0 0 22px; display: grid; gap: 11px; font-size: 15px; }
 .plan-card li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
@@ -438,3 +438,14 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .plan-cta:hover:not(:disabled) { background: var(--insert); color: #fff; border-color: var(--insert); }
 .plan-cta:disabled { opacity: 1; background: transparent; color: var(--sheet); border: 1px dashed color-mix(in srgb, var(--sheet) 50%, transparent); cursor: default; }
 @media (max-width: 760px) { .plans { grid-template-columns: 1fr; } .plan-card { padding: 22px; } .plan-card .price { font-size: 44px; } }
+
+/* Allowance chips: Unlocked on Pro, what's left on Free */
+.chip { display: inline-block; font: 500 10px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 7px; border-radius: 99px; margin-left: 6px; vertical-align: 3px; white-space: nowrap; }
+.chip.unlocked { background: var(--insert-wash); color: var(--insert); }
+.chip.unlocked::before { content: "✓ "; }
+.chip.free { background: var(--paper); color: var(--muted); border: 1px solid var(--rule); }
+.chip.empty { background: var(--strike-wash); color: var(--strike); }
+.allow-line { margin: 0; font-size: 14px; color: var(--muted); }
+.allow-line.empty { color: var(--strike); }
+
+#afTricky > fieldset, #afDating > fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }

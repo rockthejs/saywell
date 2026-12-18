@@ -171,6 +171,22 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
   function requirePro(user, what) {
     if (!hasPro(user)) throw new HttpError(402, `${what} is part of Pro. Upgrade in Account to use it.`);
   }
+  // Free allowances: Pro, admins and client installs have none. Counted only when a reply is delivered.
+  const periodKey = (per) => new Date().toISOString().slice(0, per === "day" ? 10 : 7);
+  function allowance(user, feature) {
+    if (hasPro(user)) return null;
+    const a = ((config.plans.free || {}).allowances || {})[feature];
+    if (!a) return null;
+    const used = db.featureUsed(user.id, feature, periodKey(a.per));
+    return { limit: a.limit, per: a.per, used, left: Math.max(0, a.limit - used) };
+  }
+  const ALLOWANCE_WORDS = { dating: "free replies today", tricky: "free tricky talk preps this month", prep: "free interview prep this month" };
+  function requireAllowance(user, feature) {
+    const a = allowance(user, feature);
+    if (a && a.left <= 0) throw new HttpError(402, `You've used your ${a.limit} ${ALLOWANCE_WORDS[feature]}. ${a.per === "day" ? "More tomorrow, or" : "It resets next month, or"} go Pro for unlimited.`, { upgrade: true });
+    return a;
+  }
+  const useAllowance = (user, feature) => { if (allowance(user, feature)) db.addFeatureUse(user.id, feature, periodKey(config.plans.free.allowances[feature].per)); };
 
   async function readJson(req, limit) {
     const raw = await readBody(req, limit);
@@ -225,7 +241,8 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         dictate: { kind: "minutes", used: Math.round(dictate.used / 60), limit: Math.round(dictate.limit / 60) }
       },
       speech: { cloud: client ? true : !!config.assembly.key, server: !!client },
-      paddle: { env: config.paddle.env, clientToken: config.paddle.clientToken, pricePro: config.paddle.pricePro, priceTeam: config.paddle.priceTeam },
+      paddle: { env: config.paddle.env, clientToken: config.paddle.clientToken, pricePro: config.paddle.pricePro, priceProYearly: config.paddle.priceProYearly || "" },
+      allowances: client ? {} : Object.fromEntries(["dating", "tricky", "prep"].map((f) => [f, allowance(user, f)]).filter(([, a]) => a)),
       appName: config.appName,
       isAdmin: (config.adminEmails || []).includes(user.email),
       pro: hasPro(user),
@@ -402,6 +419,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       if (advert.length < 40 && !pdfs.length) throw new HttpError(400, "Add the job advert: paste it or add the file.");
       if (cv.length < 40 && !pdfs.length) throw new HttpError(400, "Add your CV: paste it or add the file.");
       if (!allow(`prep:${user.id}`, 6, 60 * 60000)) throw new HttpError(429, "That's a lot of interview prep this hour. Try again later.");
+      requireAllowance(user, "prep");
       requireBudget(user);
       if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
       const company = String(body.company || "").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -423,6 +441,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const questions = (Array.isArray(out.questions) ? out.questions : []).slice(0, 8).map((x) => ({
         q: t(x && x.q, 300), why: t(x && x.why, 300), story: t(x && x.story, 400),
         points: (Array.isArray(x && x.points) ? x.points : []).slice(0, 4).map((p) => t(p, 240)).filter(Boolean) })).filter((x) => x.q);
+      useAllowance(user, "prep");
       const news = (Array.isArray(out.news) ? out.news : []).slice(0, 4).map((x) => ({ item: t(x && x.item, 300), date: t(x && x.date, 40), use: t(x && x.use, 300) })).filter((x) => x.item);
       send(res, 200, {
         brief: { goal: t(b.goal, 1000), audience, notes: t(b.notes, 8000), ourSide: t(b.ourSide, 300), theirSide: t(b.theirSide, 300) },
@@ -434,19 +453,22 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     "POST /api/dating": async (req, res) => {
       checkOrigin(req);
       const user = requireUser(req);
-      requirePro(user, "Dating messages");
       const body = await readJson(req, UPLOAD_LIMIT);
       const images = imageParts(body.images, "debrief");
       const chat = [String(body.chat || "").trim(), textDocs(body.docs)].filter(Boolean).join("\n\n");
       const profile = String(body.profile || "").trim();
       if (chat.length < 10 && profile.length < 10 && !images.length) throw new HttpError(400, "Paste the chat or add screenshots of it first.");
       if (!allow(`dating:${user.id}`, 40, 60 * 60000)) throw new HttpError(429, "That's a lot of replies this hour. Try again later.");
+      requireAllowance(user, "dating");
       requireBudget(user);
-      if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
-      const text = await complete({ ai: config.ai, job: "debrief", system: DATING_SYSTEM,
+      // Free replies use the fast model, which keeps the free hook cheap to run. Pro gets the sharper one.
+      const datingJob = hasPro(user) ? "debrief" : "live";
+      if (notReady(config.ai, datingJob)) throw new HttpError(503, "AI isn't configured on this server.");
+      const text = await complete({ ai: config.ai, job: datingJob, system: DATING_SYSTEM,
         user: withFiles(datingUser({ chat, profile, about: body.about, aim: body.aim }), images), maxTokens: 1200, fetchImpl, onUsage: track("dating", user) });
       const out = parseJsonReply(text);
       if (!out || !Array.isArray(out.replies)) throw new HttpError(502, "Couldn't write replies this time. Try again.");
+      useAllowance(user, "dating");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
       send(res, 200, {
         read: t(out.read, 600),
@@ -461,12 +483,12 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     "POST /api/tricky": async (req, res) => {
       checkOrigin(req);
       const user = requireUser(req);
-      requirePro(user, "Tricky conversations");
       const body = await readJson(req, UPLOAD_LIMIT);
       const situation = String(body.situation || "").trim();
       const parts = [...pdfParts(body.pdfs, "debrief"), ...imageParts(body.images, "debrief")];
       if (situation.length < 20 && !parts.length) throw new HttpError(400, "Say a bit more about the situation first.");
       if (!allow(`tricky:${user.id}`, 10, 60 * 60000)) throw new HttpError(429, "That's a lot of prep this hour. Try again later.");
+      requireAllowance(user, "tricky");
       requireBudget(user);
       if (notReady(config.ai, "debrief")) throw new HttpError(503, "AI isn't configured on this server.");
       const text = await complete({ ai: config.ai, job: "debrief", system: TRICKY_SYSTEM,
@@ -474,6 +496,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         plugins: parts.some((p) => p.type === "file") ? PDF_PLUGIN : undefined, maxTokens: 2500, fetchImpl, onUsage: track("tricky", user) });
       const out = parseJsonReply(text);
       if (!out || !out.brief) throw new HttpError(502, "Couldn't put the prep together. Try again.");
+      useAllowance(user, "tricky");
       const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
       const b = out.brief, l = out.limits || {};
       send(res, 200, {

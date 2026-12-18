@@ -11,8 +11,8 @@ Saywell provides a live meeting adviser ("Saywell Live") and dictation ("Saywell
 You need a valid email address. Keep access to your email secure, because sign-in links go there. One person per account.
 
 ## 3. Plans and payment
-- **Free:** 3 meetings a month, up to 30 minutes each, and 60 minutes of dictation.
-- **Pro:** £12 a month, up to 20 hours of meetings and 20 hours of dictation a month.
+- **Free:** 3 conversations a month, up to 30 minutes each, 1 interview prep and 3 Tricky talk preps a month, 5 sets of Dating replies a day, and 60 minutes of dictation.
+- **Pro:** £19 a month or £120 a year, up to 20 hours of live help and 20 hours of dictation a month.
 - **Fair use:** limits reset on the 1st of each month. We may contact you if usage looks automated or abusive.
 - **Payments:** handled by Paddle, our reseller and merchant of record. Paddle's buyer terms also apply to your purchase. Prices include VAT where applicable.
 - **Cancelling:** you can cancel any time from Account → Manage billing. You keep access until the end of the period you've paid for.

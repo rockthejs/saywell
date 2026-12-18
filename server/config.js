@@ -54,6 +54,7 @@ export const config = {
     clientToken: env.PADDLE_CLIENT_TOKEN || "",
     webhookSecret: env.PADDLE_WEBHOOK_SECRET || "",
     pricePro: env.PADDLE_PRICE_PRO || "",
+    priceProYearly: env.PADDLE_PRICE_PRO_YEARLY || "",
     priceTeam: env.PADDLE_PRICE_TEAM || ""
   },
 
@@ -77,7 +78,9 @@ export const config = {
 
   // Fair-use limits, per calendar month.
   plans: {
-    free: { liveSessions: 3, liveSessionMinutes: 30, dictateMinutes: 60, aiBudgetUsd: Number(env.FREE_AI_BUDGET_USD || 0.4) },
+    free: { liveSessions: 3, liveSessionMinutes: 30, dictateMinutes: 60, aiBudgetUsd: Number(env.FREE_AI_BUDGET_USD || 0.75),
+      // Free allowances. Dating is the free hook, so it's generous and runs on the fast model.
+      allowances: { dating: { limit: Number(env.FREE_DATING_PER_DAY || 5), per: "day" }, tricky: { limit: Number(env.FREE_TRICKY_PER_MONTH || 3), per: "month" }, prep: { limit: Number(env.FREE_PREP_PER_MONTH || 1), per: "month" } } },
     pro:  { liveMinutes: Number(env.PRO_LIVE_MINUTES || 1200), dictateMinutes: Number(env.PRO_DICTATE_MINUTES || 1200), aiBudgetUsd: Number(env.PRO_AI_BUDGET_USD || 5) }
   },
   // Fair use. A Pro month nets about £9 after VAT and Paddle's fee, so each person's AI and cloud speech

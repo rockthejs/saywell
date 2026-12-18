@@ -8,13 +8,13 @@
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<title>Saywell: say the right thing at the right moment</title>
-<meta name="description" content="Prepare for any conversation that matters, get the right line while it's happening, and see how it went. Meetings, job interviews, tricky talks and dating. In your browser. Nothing you say is kept on our servers.">
+<title>Saywell: walk into your next interview with backup</title>
+<meta name="description" content="Add the job advert and your CV. Saywell predicts the questions, builds answers from your own stories, finds the company news, and quietly gives you the right line during the call. Free dating replies too. Nothing you say is kept on our servers.">
 <link rel="canonical" href="https://gosaywell.com/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gosaywell.com/">
-<meta property="og:title" content="Saywell: say the right thing at the right moment">
-<meta property="og:description" content="Prepare, get the right line while it's happening, and see how it went. Meetings, interviews, tricky talks and dating.">
+<meta property="og:title" content="Saywell: walk into your next interview with backup">
+<meta property="og:description" content="Likely questions, answers from your own stories, the company news, and the right line during the call. Your first prep is free.">
 <meta property="og:image" content="https://gosaywell.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="/css/app.css">
 <style>
   .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; padding: 30px 0 72px; align-items: center; }
-  .hero h1 { font-size: clamp(48px, 7vw, 92px); line-height: .93; margin: 16px 0 20px; }
+  .hero h1 { font-size: clamp(44px, 5.4vw, 74px); line-height: .95; margin: 16px 0 20px; }
   .lede { font-size: 19px; color: var(--muted); max-width: 42ch; margin: 0 0 26px; }
   .signin { display: grid; gap: 10px; max-width: 460px; }
   .signin .row { display: flex; gap: 8px; }
@@ -46,7 +46,9 @@
   .bda h3 { font-size: 18px; margin: 8px 0 6px; }
   .bda p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
 
-  .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 1100px) { .kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .kinds { grid-template-columns: 1fr; } }
   .kinds .tile { cursor: default; }
   .kinds .tile:hover { transform: none; border-color: var(--rule); }
 
@@ -67,11 +69,23 @@
   .plans2 .price small { font: 500 15px var(--font-body); color: var(--muted); letter-spacing: 0; margin-left: 6px; }
   .plans2 ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 15px; }
 
+  .date-band { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; background: var(--sheet); border: 1px solid var(--rule); border-radius: 22px; padding: 38px 40px; }
+  .date-band h2 { font-size: clamp(30px, 3.6vw, 44px); margin: 12px 0 12px; }
+  .date-band p { color: var(--muted); font-size: 17px; margin: 0 0 18px; }
+  .score-card { justify-self: center; width: min(300px, 100%); aspect-ratio: 4 / 5; border-radius: 22px; background: #121414; color: #f2f4f1; padding: 26px; display: grid; align-content: space-between; box-shadow: 0 24px 50px -30px rgba(0,0,0,.6); transform: rotate(2deg); }
+  .score-card .eyebrow { color: #a9b0ab; }
+  .score-card .big { font: 800 96px/1 var(--font-display); letter-spacing: -.04em; }
+  .score-card .big small { font: 500 20px var(--font-body); opacity: .55; letter-spacing: 0; }
+  .score-card .temp { display: inline-flex; gap: 8px; align-items: center; font: 600 15px var(--font-body); padding: 8px 12px; border-radius: 99px; background: rgba(255,106,82,.16); color: #ff8a75; justify-self: start; }
+  .score-card .brand { font: 700 16px var(--font-display); display: flex; align-items: center; gap: 8px; }
+  .score-card .brand i { width: 8px; height: 8px; border-radius: 50%; background: #ff6a52; }
+  .free-chip { display: inline-block; font: 500 10px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 7px; border-radius: 99px; margin-left: 6px; vertical-align: 3px; background: var(--insert-wash); color: var(--insert); }
   .closer { text-align: center; padding: 10px 0 70px; }
   .closer h2 { font-size: clamp(36px, 5vw, 64px); margin: 0 0 18px; }
 
   @media (max-width: 860px) {
-    .hero, .bda, .privacy-band, .plans2 { grid-template-columns: 1fr; }
+    .hero, .bda, .privacy-band, .plans2, .date-band { grid-template-columns: 1fr; }
+    .date-band { padding: 28px 24px; }
     .signin .row { flex-direction: column; }
     .privacy-band { padding: 28px 24px; }
   }
@@ -84,9 +98,9 @@
 
   <section class="hero">
     <div>
-      <span class="eyebrow">Meetings · Interviews · Tricky talks · Dating</span>
-      <h1>Say the right thing <span class="strike">later</span> at the right moment.</h1>
-      <p class="lede">Saywell helps you prepare, quietly gives you the right line while it's happening, and tells you how it went. No bot joins your call, and nothing you say is kept on our servers.</p>
+      <span class="eyebrow">Job interviews, and every conversation that matters</span>
+      <h1>Walk into your interview <span class="strike">alone</span> with backup.</h1>
+      <p class="lede">Add the job advert and your CV. Saywell predicts the questions, builds your answers from your own stories and finds the company's latest news. Then it quietly gives you the right line during the call. No bot joins, and nothing you say is kept on our servers.</p>
       <form class="signin" id="signin" novalidate>
         <label class="label" for="email">Start free with your email</label>
         <div class="row">
@@ -96,19 +110,19 @@
         <div class="msg" id="msg" role="status"></div>
         <p class="note" style="margin:0">By signing up you agree to our <a href="/terms">terms</a> and <a href="/privacy">privacy notice</a>.</p>
       </form>
-      <p class="note">3 free conversations a month. Pro is £12 a month. Cancel any time.</p>
+      <p class="note">Your first interview prep is free. Pro is £19 a month. Cancel any time.</p>
     </div>
-    <div class="demo" aria-label="Example of the adviser during a pitch">
-      <div class="line"><b>David · Finance Director</b>Sorry, I asked earlier. What does this cost us, roughly?</div>
-      <div class="hud"><span class="kind k-answer"><i></i>Answer</span><span class="txt">David has asked twice. Give the number: £18k fixed for the pilot.</span><span class="why">From your notes: pilot price.</span></div>
-      <div class="line us"><b>You</b>The pilot is eighteen thousand, fixed, and you only pay the second half if we hit the accuracy target.</div>
+    <div class="demo" aria-label="Example of the adviser during a job interview">
+      <div class="line"><b>Priya · Hiring manager</b>Tell me about a time you won over someone who didn't want to change.</div>
+      <div class="hud"><span class="kind k-answer"><i></i>Your story</span><span class="txt">The rollout at your last job: the IT lead said no, you ran a two-week pilot, 40 people were using it by week three.</span><span class="why">From your CV and prep.</span></div>
+      <div class="line us"><b>You</b>At my last job the IT lead was against a new system, so I asked for a two-week pilot instead of a yes. Three weeks later, 40 people were using it.</div>
     </div>
   </section>
 
   <section class="block">
     <div class="block-head">
       <span class="eyebrow">Before · During · After</span>
-      <h2>One coach for the whole conversation.</h2>
+      <h2>Your interview, covered from start to finish.</h2>
     </div>
     <div class="bda">
       <div>
@@ -120,8 +134,8 @@
           <path d="M74 106h80"/>
         </svg>
         <span class="eyebrow">01 · Before</span>
-        <h3>Prepare in a minute</h3>
-        <p>Paste the invite, the job advert or the chat, or drop in files. Saywell writes your brief, the questions you'll face and the line to open with.</p>
+        <h3>Prepared in a minute</h3>
+        <p>Drop in the advert and your CV. Get the questions they're likely to ask, answers built from your own stories, what's happened at the company this month, and good questions to ask them.</p>
       </div>
       <div>
         <svg viewBox="0 0 240 150" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -137,7 +151,7 @@
         </svg>
         <span class="eyebrow">02 · During</span>
         <h3>The right line, right on time</h3>
-        <p>A small card floats over Meet, Zoom or YouTube with the answer, the question to ask, or the fact that lands the point. It only quotes your own notes.</p>
+        <p>A small card floats over Meet, Zoom or Teams with the story to tell, the number to quote or the point you forgot. It only uses your own CV and notes.</p>
       </div>
       <div>
         <svg viewBox="0 0 240 150" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -150,29 +164,37 @@
         </svg>
         <span class="eyebrow">03 · After</span>
         <h3>Know how it went</h3>
-        <p>A debrief with what to follow up, and a score with two things you did well and two to work on. Kept on your device, not ours.</p>
+        <p>A score out of ten, two things you did well, two to work on, and a thank-you email ready to send. Kept on your device, not ours.</p>
       </div>
     </div>
   </section>
 
+  <section class="block date-band">
+    <div>
+      <span class="eyebrow">Free, on your phone too</span>
+      <h2>Stuck on a reply? Screenshot the chat.</h2>
+      <p>Hinge, Tinder, Bumble or WhatsApp. Get three replies that sound like you, when to ask them out, how warm the chat is, and your texting score to share. Five free a day.</p>
+      <span class="redline"><del>hey</del><ins>Okay, I have to ask. What did the geese do to you?</ins></span>
+    </div>
+    <div class="score-card" aria-label="Example texting score card">
+      <span class="eyebrow">My texting score</span>
+      <div class="big">7.8<small> /10</small></div>
+      <span class="temp">🔥 Warming up</span>
+      <span class="brand"><i></i>gosaywell.com</span>
+    </div>
+  </section>
   <section class="block">
     <div class="block-head">
-      <span class="eyebrow">For every conversation that matters</span>
+      <span class="eyebrow">Also good for</span>
       <h2>Swap the line you'd regret for the one that lands.</h2>
     </div>
     <div class="kinds">
+      <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-tricky"/></svg><b>Tricky talks <span class="free-chip">3 free a month</span></b></span>
+        <span class="redline"><del>Sorry, it's probably nothing, but…</del><ins>I'd like to talk about my pay. I've led the team since March.</ins></span>
+        <span class="t-sub">A pay rise, hard feedback, a dispute. Your opening line, their pushback and your limits.</span></div>
       <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-meeting"/></svg><b>Meetings and pitches</b></span>
         <span class="redline"><del>Let me get back to you on pricing.</del><ins>It's £18k fixed. You only pay the second half if we hit the target.</ins></span>
         <span class="t-sub">Live cards over your call, a running summary, and a debrief with follow-ups.</span></div>
-      <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-interview"/></svg><b>Job interviews</b></span>
-        <span class="redline"><del>Um, I'm a real team player.</del><ins>I got 40 people using a new system in three weeks.</ins></span>
-        <span class="t-sub">Add the advert and your CV. Get the likely questions, answered from your own stories, plus the company's latest news.</span></div>
-      <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-tricky"/></svg><b>Tricky talks <span class="pro-tag">Pro</span></b></span>
-        <span class="redline"><del>Sorry, it's probably nothing, but…</del><ins>I'd like to talk about my pay. I've led the team since March.</ins></span>
-        <span class="t-sub">A pay rise, hard feedback, a dispute. Your opening line, their pushback and your limits.</span></div>
-      <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-dating"/></svg><b>Dating <span class="pro-tag">Pro</span></b></span>
-        <span class="redline"><del>hey</del><ins>Okay, I have to ask. What did the geese do to you?</ins></span>
-        <span class="t-sub">Screenshot the chat. Get replies that sound like you, the chat's temperature and your texting score.</span></div>
       <div class="tile"><span class="t-top"><svg class="t-svg"><use href="/icons/sprite.svg#i-listen"/></svg><b>Listen and learn</b></span>
         <span class="redline"><del>Wait, who's that again?</del><ins>Tap any name for who they are and a question worth asking.</ins></span>
         <span class="t-sub">Podcasts, talks and lectures, with the key ideas, people and books written up after.</span></div>
@@ -197,18 +219,19 @@
   <section class="block">
     <div class="block-head">
       <span class="eyebrow">Plans</span>
-      <h2>Start free. Upgrade when it earns its keep.</h2>
+      <h2>Start free. Go Pro when the interviews stack up.</h2>
     </div>
     <div class="plans2">
       <div>
         <b>Free</b>
         <div class="price">£0</div>
-        <ul><li>3 conversations a month, up to 30 minutes each</li><li>Job interview prep with the company's latest news</li><li>A debrief and score after every conversation</li><li>60 minutes of dictation</li></ul>
+        <ul><li>1 job interview prep a month, with the company's latest news</li><li>3 live conversations a month, up to 30 minutes each</li><li>Dating replies and your texting score, 5 a day</li><li>3 Tricky talk preps a month</li><li>A debrief and score after every conversation</li><li>60 minutes of dictation</li></ul>
       </div>
       <div class="pro">
         <b>Pro</b>
-        <div class="price">£12<small>a month</small></div>
-        <ul><li>Up to 20 hours of live help a month</li><li>Tricky talks and Dating</li><li>High-accuracy speech option</li><li>20 hours of dictation</li><li>Cancel any time, 30-day money-back guarantee</li></ul>
+        <div class="price">£19<small>a month</small></div>
+        <p class="note" style="margin:-6px 0 12px">or £120 a year, about £10 a month</p>
+        <ul><li>Unlimited interview prep, for every round</li><li>Up to 20 hours of live help a month</li><li>Unlimited Tricky talk prep and Dating replies, with sharper AI</li><li>High-accuracy speech and 20 hours of dictation</li><li>Cancel any time, 30-day money-back guarantee</li></ul>
       </div>
     </div>
     <p class="note">Need it for a team? Email <a href="mailto:support@gosaywell.com">support@gosaywell.com</a>.</p>
