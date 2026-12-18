@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { join, normalize, extname, resolve } from "node:path";
 import { signSession, verifySession, sessionCookie, clearCookie, newLoginToken, hashToken, validEmail, sendLoginEmail } from "./auth.js";
 import { casesFor, MODELS as EVAL_MODELS } from "./eval-cases.js";
+import { runEval, discoverModels } from "./eval.js";
 import { timingSafeEqual } from "node:crypto";
 import { verifyPaddleSignature, applySubscriptionEvent, planFor, remaining, portalUrl, paddleApiBase } from "./billing.js";
 import { sttSocketUrl } from "./providers.js";
@@ -667,20 +668,12 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const token = String(req.headers["x-eval-token"] || "");
       if (!config.evalToken || client || token.length !== config.evalToken.length || !timingSafeEqual(Buffer.from(token), Buffer.from(config.evalToken))) throw new HttpError(404, "Not found.");
       const body = await readJson(req, 4096);
+      if (body.discover) return send(res, 200, { models: await discoverModels({ config, fetchImpl, match: body.match && String(body.match).slice(0, 200) }) });
       const tier = body.tier === "smart" ? "smart" : "fast";
-      const models = Array.isArray(body.models) && body.models.length ? body.models.slice(0, 3).map(String) : EVAL_MODELS[tier];
+      const models = Array.isArray(body.models) && body.models.length ? body.models.slice(0, 10).map(String) : EVAL_MODELS[tier];
       const only = Array.isArray(body.cases) ? new Set(body.cases.map(String)) : null;
       const cases = casesFor(tier).filter((c) => !only || only.has(c.id));
-      const run = async (model, c) => {
-        const ai = { ...config.ai, eval: { provider: "openrouter", model } };
-        let usage = null; const t0 = Date.now();
-        try {
-          const out = await complete({ ai, job: "eval", system: c.system, user: c.user, maxTokens: c.maxTokens, fetchImpl, onUsage: (u) => { usage = u; } });
-          return { case: c.id, model, ms: Date.now() - t0, cost: usage && usage.cost, inTok: usage && usage.input, outTok: usage && usage.output, out };
-        } catch (e) { return { case: c.id, model, ms: Date.now() - t0, err: String(e.message || e).slice(0, 200) }; }
-      };
-      const results = await Promise.all(cases.flatMap((c) => models.map((m) => run(m, c))));
-      send(res, 200, { tier, models, results });
+      send(res, 200, { tier, ...(await runEval({ config, fetchImpl, cases, models, judge: Boolean(body.judge) })) });
     },
 
     "GET /api/admin/stats": async (req, res) => {

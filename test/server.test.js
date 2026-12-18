@@ -514,3 +514,21 @@ test("JSON replies with unescaped quotes around spoken words are repaired", asyn
   assert.deepEqual(parseJsonReply('{"a":"x","b":true,"c":[1,2]}'), { a: "x", b: true, c: [1, 2] });
   assert.equal(parseJsonReply("no json here"), null);
 });
+
+test("head-to-head summarises speed, readability and two judges' scores per model", async () => {
+  const { runEval } = await import("../server/eval.js");
+  const { casesFor } = await import("../server/eval-cases.js");
+  const fetchImpl = async (url, init) => {
+    const b = JSON.parse(init.body);
+    const isJudge = JSON.stringify(b.messages[0].content).includes("You judge the output");
+    const content = isJudge ? (b.model.includes("sol") ? '{"score":6,"flaw":"a bit generic"}' : '{"score":8,"flaw":""}') : (b.model.includes("bad") ? "not json" : '{"show":false}');
+    return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 2, cost: 0.0001 } }), { status: 200 });
+  };
+  const config = { ai: { providers: { openrouter: { key: "k", baseUrl: "https://openrouter.ai/api/v1", order: [] } } } };
+  const cases = casesFor("fast").filter((c) => ["smalltalk", "sales-close"].includes(c.id));
+  const { summary, results } = await runEval({ config, fetchImpl, cases, models: ["anthropic/claude-haiku-5.5", "acme/bad-model"], judge: true });
+  const good = summary.find((s) => s.model.includes("haiku")), bad = summary.find((s) => s.model.includes("bad"));
+  assert.equal(good.readable, 2); assert.equal(good.score, 7, "average of both judges");
+  assert.equal(bad.readable, 0); assert.equal(bad.score, 1, "unreadable replies score 1");
+  assert.ok(results.every((r) => typeof r.ms === "number"));
+});
