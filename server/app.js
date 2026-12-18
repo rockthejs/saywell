@@ -8,7 +8,7 @@ import { complete, stream, notReady, parseJsonReply, webLookup } from "./llm.js"
 import { createClientEdition } from "./client.js";
 import { acceptWebSocket } from "./ws.js";
 import { attachSpeechSocket } from "./stt-server.js";
-import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser, BRIEF_SYSTEM, briefUser, PREP_SYSTEM, prepUser, DATING_SYSTEM, datingUser, TRICKY_SYSTEM, trickyUser } from "./prompts.js";
+import { ADVISOR_SYSTEM, advisorUser, DEBRIEF_SYSTEM, debriefUser, LONG_MEETING_CHARS, splitTranscript, SECTION_SYSTEM, sectionUser, SUMMARY_SYSTEM, summaryUser, EXPLAIN_SYSTEM, explainUser, BRIEF_SYSTEM, briefUser, PREP_SYSTEM, prepUser, DATING_SYSTEM, datingUser, TRICKY_SYSTEM, trickyUser, HOWYOUDID_SYSTEM, howYouDidUser } from "./prompts.js";
 
 const PUBLIC = resolve("public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -484,6 +484,22 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         avoid: (Array.isArray(out.avoid) ? out.avoid : []).slice(0, 4).map((x) => t(x, 160)).filter(Boolean),
         close: t(out.close, 400)
       });
+    },
+
+    "POST /api/howyoudid": async (req, res) => {
+      checkOrigin(req);
+      const user = requireUser(req);
+      const body = await readJson(req, 900 * 1024);
+      const transcript = String(body.transcript || "");
+      if (transcript.length < 200) return send(res, 200, { score: null, skipped: "short" });
+      if (!allow(`howyoudid:${user.id}`, 10, 60 * 60000)) throw new HttpError(429, "Too many scores this hour. Try again later.");
+      requireBudget(user, 1.15);
+      if (notReady(config.ai, "live")) throw new HttpError(503, "AI isn't configured on this server.");
+      const text = await complete({ ai: config.ai, job: "live", system: HOWYOUDID_SYSTEM, user: howYouDidUser({ kind: body.kind, brief: body.brief, transcript, stats: body.stats }), maxTokens: 500, fetchImpl, onUsage: track("howyoudid", user) });
+      const out = parseJsonReply(text);
+      if (!out || out.skip) return send(res, 200, { score: null, skipped: "listening" });
+      const t = (v, n) => String(v || "").replace(/\s*\u2014\s*/g, ", ").trim().slice(0, n);
+      send(res, 200, { score: scoreOf(out, t) });
     },
 
     "POST /api/summary": async (req, res) => {

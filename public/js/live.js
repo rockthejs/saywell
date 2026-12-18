@@ -272,7 +272,7 @@ function readouts(r) {
 }
 
 /** A share card with only the score, the temperature and the fun line: never names, photos or messages. */
-async function scoreCard(r) {
+async function scoreCard(r, title = "MY TEXTING SCORE") {
   const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d");
   try { await document.fonts.ready; } catch { /* system font is fine */ }
@@ -285,7 +285,7 @@ async function scoreCard(r) {
     if (line) g.fillText(line, x, y); return y;
   };
   g.textAlign = "center"; g.fillStyle = "#8b938e"; g.font = `500 34px ${font}`;
-  g.fillText("MY TEXTING SCORE", W / 2, 230);
+  g.fillText(title, W / 2, 230);
   g.fillStyle = "#f2f4f1"; g.font = `700 260px ${font}`;
   g.fillText(r.score.value.toFixed(1), W / 2, 520);
   g.fillStyle = "#8b938e"; g.font = `500 54px ${font}`; g.fillText("out of 10", W / 2, 600);
@@ -303,15 +303,40 @@ async function scoreCard(r) {
 }
 async function shareScore() {
   if (!lastDating || !lastDating.score) return;
-  const blob = await scoreCard(lastDating);
-  const file = new File([blob], "my-texting-score.png", { type: "image/png" });
-  const text = `My texting score: ${lastDating.score.value.toFixed(1)}/10. Get yours at gosaywell.com`;
+  return shareCard(lastDating, "MY TEXTING SCORE", "My texting score");
+}
+async function shareCard(r, title, words) {
+  const blob = await scoreCard(r, title);
+  const file = new File([blob], words.toLowerCase().replace(/\s+/g, "-") + ".png", { type: "image/png" });
+  const text = `${words}: ${r.score.value.toFixed(1)}/10. Get yours at gosaywell.com`;
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
   } catch (e) { if (e && e.name === "AbortError") return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast("Saved your score card. Only the score is on it, nothing from the chat.");
+}
+
+/* ---------- How you did: the same score card at the end of every conversation ---------- */
+const HYD_TITLE = { meeting: ["MY MEETING SCORE", "My meeting score"], interview: ["MY INTERVIEW SCORE", "My interview score"], tricky: ["MY TRICKY TALK SCORE", "My tricky talk score"] };
+async function howYouDid() {
+  const box = $("#howYouDid");
+  box.hidden = true; box.innerHTML = "";
+  const kind = convo === "interview" ? "interview" : convo === "tricky" ? "tricky" : convo === "listen" ? "listen" : "meeting";
+  if (kind === "listen" || !M || M.limited || M.mode !== "call" && M.mode !== "room") return;
+  const e = M.engine;
+  if (!e.turns.length) return;
+  box.hidden = false;
+  box.innerHTML = `<div class="readouts"><div class="readout score"><span class="ro-k">How you did</span><span class="ro-l">Scoring your side of the conversation…</span></div></div>`;
+  try {
+    const r = await api("/api/howyoudid", { kind, brief: M.brief, transcript: e.plainTranscript(),
+      stats: { share: M.mode === "call" ? e.share() : 0, questions: M.mode === "call" ? e.usQs : 0, cards: e.cards.length, moments: M.moments.length } });
+    if (!r.score) { box.hidden = true; return; }
+    M.score = r.score;
+    const [title, words] = HYD_TITLE[kind];
+    box.innerHTML = readouts({ score: r.score }).replace("Your texting score", "How you did").replace('id="shareScore"', 'id="shareHyd"');
+    $("#shareHyd", box).addEventListener("click", () => shareCard({ score: r.score }, title, words));
+  } catch { box.hidden = true; }
 }
 
 function renderDating(r) {
@@ -967,6 +992,7 @@ async function end(reason) {
   $("#dlAll").textContent = limited ? "Download debrief" : "Download debrief and transcript";
   M.limited = limited;
   writeDebrief();
+  howYouDid();
   api("/api/me").then((me) => usageLine(me)).catch(() => {});
 }
 

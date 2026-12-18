@@ -270,3 +270,29 @@ WHAT THEY WANT: ${clip(want, 1000) || "not given"}
 WHAT THEY'RE WORRIED ABOUT: ${clip(worry, 1000) || "not given"}
 ${extra ? `\nDOCUMENTS:\n${clip(extra, 15000)}` : ""}`;
 }
+
+// "How you did": one score card at the end of every conversation, like the texting score for dating.
+export const HOWYOUDID_SYSTEM = `You score how OUR SIDE did in a conversation, as a short card they may share. You get the kind of conversation, their goal, a few numbers from the meeting and the transcript.
+Reply with JSON only:
+{"value": 0, "verdict": "...", "good": ["..."], "work": ["..."], "skip": false}
+Score only OUR SIDE, out of 10 with one decimal place (for example 7.2), on what matters for this kind of conversation:
+- meeting: getting towards their goal, clarity, listening, asking good questions, a clear next step
+- interview: answering the question actually asked, specific examples with numbers, structure, being concise, a good question back
+- tricky: stating the point early and calmly, listening, holding their limits without escalating, ending with a clear next step
+verdict: one funny, kind line under 14 words about how they came across. No names, companies, places, numbers or quotes from the conversation, because it may be shared publicly.
+good: 2 things they did well. work: 2 specific things to do better next time, each under 14 words. Point to what actually happened.
+Be honest: a rambling or one-sided performance scores low, a sharp one scores high. Most people land between 5 and 8.
+If OUR SIDE said almost nothing (for example they were only listening), set skip to true and leave the rest empty.
+British English. No em dashes. No markdown.`;
+
+export function howYouDidUser({ kind, brief, transcript, stats }) {
+  const b = cleanBrief(brief);
+  const st = stats || {};
+  return `Kind of conversation: ${["meeting", "interview", "tricky"].includes(kind) ? kind : "meeting"}
+Their goal: ${b.goal || "not given"}
+OUR SIDE: ${b.ourSide}
+Numbers: OUR SIDE spoke ${Number(st.share) || 0}% of the time, asked ${Number(st.questions) || 0} questions, saw ${Number(st.cards) || 0} adviser cards and saved ${Number(st.moments) || 0} moments.
+
+Transcript:
+${clipMiddle(transcript, 40000)}`;
+}

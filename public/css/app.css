@@ -304,3 +304,6 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
   .tile b { font-size: 16px; }
   .tile > span:last-child { font-size: 13px; }
 }
+
+.howyoudid { margin: 0 0 16px; }
+.howyoudid .readouts { grid-template-columns: minmax(0, 560px); }

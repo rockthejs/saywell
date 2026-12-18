@@ -26,6 +26,7 @@ async function fakeFetch(url, init = {}) {
       } });
       return new Response(stream, { status: 200 });
     }
+    if (/You score how OUR SIDE did/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(/only listening|Room: hmm/.test(body.messages[0].content) ? { skip: true } : { value: 7.25, verdict: "Clear, calm and a touch too polite", good: ["Clear ask", "Good question back"], work: ["State the number earlier", "Summarise the next step"] }) }], usage: { input_tokens: 900, output_tokens: 80 } }), { status: 200 });
     if (/dating-app messages/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ read: "They asked about your gym \u2014 pick that up.", replies: [{ style: "Playful", text: "Only if you promise not to tap out first", why: "Light" }, { style: "Curious", text: "Have you ever tried a martial art?", why: "Asks back" }, { style: "Towards a date", text: "Coffee near Ancoats on Saturday?", why: "Concrete" }], askOut: { when: "Now", text: "Coffee on Saturday?" }, avoid: "Long paragraphs", temperature: { level: "Warming", label: "Banter is flowing", signals: [{ signal: "Asks questions back", quote: "what do you do?", dir: "up" }, { signal: "x", quote: "y", dir: "sideways" }] }, score: { value: 12, verdict: "Funny, a bit keen", good: ["Good callbacks"], work: ["Fewer double texts"] } }) }], usage: { input_tokens: 1500, output_tokens: 200 } }), { status: 200 });
     if (/hard conversation/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ brief: { goal: "A pay rise to £48k", audience: "non-technical", notes: "- Lead work since March", ourSide: "You", theirSide: "Sarah (manager)" }, opening: "I'd like to talk about my pay.", pushback: [{ they: "No budget", you: "Then can we agree a review date?" }], limits: { aim: "£48k", accept: "£45k plus review", walkAway: "No change and no date" }, avoid: ["Comparing to colleagues"], close: "Can we put a date in?" }) }], usage: { input_tokens: 800, output_tokens: 300 } }), { status: 200 });
     if (/prepare for a job interview/.test(body.system || "")) return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ brief: { goal: "Get the Solutions Architect job at Acme.", audience: "technical", notes: "- Role: Solutions Architect", ourSide: "John", theirSide: "Interviewer (Acme)" }, questions: [{ q: "Tell me about a hard deployment.", why: "Core of the role.", story: "Rendersafe local AI rollout", points: ["Air-gapped", "Two weeks", "Zero data leaves"] }], news: [], askThem: ["What does success look like in six months?"] }) }], usage: { input_tokens: 3000, output_tokens: 600 } }), { status: 200 });
@@ -157,6 +158,11 @@ test("live session: token, advise, debrief, and nothing logged", async () => {
   assert.equal(tricky.status, 200);
   assert.equal(tricky.json.limits.walkAway, "No change and no date");
   assert.equal(tricky.json.brief.theirSide, "Sarah (manager)");
+  const hyd = await api("POST", "/api/howyoudid", { kind: "tricky", brief: { goal: "a rise" }, transcript: "[00:01] You: I'd like to talk about my pay. ".repeat(10), stats: { share: 52, questions: 3 } });
+  assert.equal(hyd.status, 200);
+  assert.equal(hyd.json.score.value, 7.3, "rounded to one decimal");
+  assert.equal(hyd.json.score.work.length, 2);
+  assert.equal((await api("POST", "/api/howyoudid", { kind: "meeting", transcript: "short" })).json.skipped, "short");
   config.adminEmails = [];
 
   // Running summary: terms that aren't in the points are dropped, so every highlight has something to click.
