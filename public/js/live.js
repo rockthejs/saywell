@@ -325,6 +325,7 @@ function renderDating(r) {
   $$("button[data-copy]", box).forEach((b) => b.addEventListener("click", () => copyText(b.dataset.copy)));
   const sh = $("#shareScore", box); if (sh) sh.addEventListener("click", shareScore);
   box.hidden = false;
+  drawSteps("dating-done");
   box.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -388,6 +389,8 @@ export function initLive(me) {
   $$("#afMode button").forEach((b) => b.addEventListener("click", () => setAfMode(b.dataset.m)));
   $("#prepBtn").addEventListener("click", prepInterview);
   $("#trBtn").addEventListener("click", trickyPrep);
+  $$("#tiles .tile").forEach((t) => t.addEventListener("click", () => pickConvo(t.dataset.c)));
+  $("#backHome").addEventListener("click", goHome);
   $("#dtBtn").addEventListener("click", datingReplies);
   $("#dtAbout").value = store.get("datingAbout", "");
   applyPro(me);
@@ -475,8 +478,59 @@ const show = (state) => {
   $("#live-setup").hidden = state !== "setup";
   $("#live-run").hidden = state !== "live";
   $("#live-done").hidden = state !== "done";
+  drawSteps(state);
   window.scrollTo(0, 0);
 };
+
+/* ---------- home: what's coming up? Every conversation follows Prepare, Live, Debrief ---------- */
+const CONVOS = {
+  meeting: { panel: "meeting", eyebrow: "Meeting", h1: "Prepare for your meeting", start: "Start meeting", ended: "Meeting ended" },
+  interview: { panel: "interview", eyebrow: "Job interview", h1: "Prepare for your interview", start: "Start interview", ended: "Interview ended" },
+  tricky: { panel: "tricky", eyebrow: "Tricky talk", h1: "Prepare for the conversation", start: "Start the conversation", ended: "Conversation ended" },
+  dating: { panel: "dating", eyebrow: "Dating", h1: "Get help with your chat", steps: ["Add the chat", "Replies", "Your score"] },
+  listen: { panel: "meeting", eyebrow: "Listen and learn", h1: "Get ready to listen", start: "Start listening", ended: "Finished listening" }
+};
+let convo = null;
+function drawSteps(state) {
+  const el = $("#steps");
+  if (!el) return;
+  const c = convo && CONVOS[convo];
+  el.hidden = !c;
+  if (!c) return;
+  const names = c.steps || ["Prepare", "Live", "Debrief"];
+  const order = ["setup", "live", "done"];
+  const at = c.steps ? (state === "dating-done" ? 3 : 0) : order.indexOf(state);
+  $$("li", el).forEach((li, i) => {
+    li.querySelector("span").textContent = names[i];
+    li.classList.toggle("now", i === at);
+    li.classList.toggle("done", i < at);
+  });
+}
+function pickConvo(key) {
+  const c = CONVOS[key];
+  if (!c) return;
+  convo = key; store.set("convo", key);
+  $("#homePick").hidden = true; $("#prepHead").hidden = false; $("#setupGrid").hidden = false;
+  $("#prepEyebrow").textContent = c.eyebrow; $("#prepH1").textContent = c.h1;
+  if (c.start) $("#startBtn").textContent = c.start;
+  $("#doneEyebrow").textContent = c.ended || "Finished";
+  setAfMode(c.panel);
+  if (key === "listen") {
+    $("#briefPaste").placeholder = "Paste the podcast, video or talk description. Saywell fills in the brief below.";
+    if (!$("#goal").value.trim()) $("#goal").value = "I'm listening along. Suggest questions worth asking, and help me capture the ideas, people and books mentioned.";
+    if (!$("#ourSide").value.trim()) $("#ourSide").value = "You (listening)";
+  } else {
+    $("#briefPaste").placeholder = "Paste a calendar invite, an email thread, someone's profile or a podcast description, or add files. Saywell fills in the brief below.";
+  }
+  drawSteps("setup");
+  window.scrollTo(0, 0);
+}
+function goHome() {
+  convo = null;
+  $("#homePick").hidden = false; $("#prepHead").hidden = true; $("#setupGrid").hidden = true;
+  drawSteps("setup");
+  window.scrollTo(0, 0);
+}
 
 /* ---------- start ---------- */
 async function start(opts = {}) {
@@ -962,4 +1016,5 @@ function reset() {
   $("#transcript").innerHTML = ""; $("#log").innerHTML = ""; $("#logDone").innerHTML = ""; $("#debrief").textContent = "";
   $("#startBtn").disabled = false; $("#startMsg").textContent = ""; $("#consent").checked = false;
   show("setup");
+  goHome();
 }

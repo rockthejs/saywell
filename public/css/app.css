@@ -281,3 +281,26 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .readout .btn { justify-self: start; margin-top: 4px; color: #f2f4f1; border-color: rgba(255,255,255,.25); }
 .readout.temp.lvl-hot, .readout.temp.lvl-warm { background: linear-gradient(135deg, #121414, #3d1f14); }
 .readout.temp.lvl-cold { background: linear-gradient(135deg, #121414, #14263d); }
+
+/* Home: what's coming up? */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.tile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 6px; align-content: start; padding: 18px; border-radius: 18px; border: 1px solid var(--rule); background: var(--sheet); min-height: 150px; transition: transform .12s ease, border-color .12s ease; }
+.tile:hover, .tile:focus-visible { border-color: var(--ink); transform: translateY(-2px); }
+.tile .t-icon { font-size: 28px; line-height: 1; }
+.tile b { font-size: 18px; }
+.tile > span:last-child { color: var(--muted); font-size: 14px; line-height: 1.4; }
+.link-back { all: unset; cursor: pointer; color: var(--muted); font-size: 14px; }
+.link-back:hover { color: var(--ink); }
+.steps { list-style: none; margin: 6px 0 4px; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.steps li { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; font-size: 13px; color: var(--muted); border: 1px solid var(--rule); }
+.steps li i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font: 600 12px var(--font-mono); border: 1px solid var(--rule); }
+.steps li.now { color: var(--ink); border-color: var(--ink); }
+.steps li.now i { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.steps li.done i { background: var(--ok, #2f9e6b); color: #fff; border-color: transparent; }
+#afMode { display: none; }
+@media (max-width: 640px) {
+  .tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { min-height: 0; padding: 14px; }
+  .tile b { font-size: 16px; }
+  .tile > span:last-child { font-size: 13px; }
+}

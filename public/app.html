@@ -31,12 +31,28 @@
   <!-- ================= LIVE: meeting advisor ================= -->
   <main id="view-live" hidden>
     <!-- setup -->
+    <ol class="steps" id="steps" hidden><li data-s="setup"><i>1</i><span>Prepare</span></li><li data-s="live"><i>2</i><span>Live</span></li><li data-s="done"><i>3</i><span>Debrief</span></li></ol>
     <section id="live-setup">
-      <div style="margin:8px 0 22px">
-        <span class="eyebrow">Saywell Live</span>
-        <h1 style="font-size:clamp(34px,4.6vw,54px);margin-top:10px">Brief your adviser, then start the meeting.</h1>
+      <div id="homePick">
+        <div style="margin:8px 0 22px">
+          <span class="eyebrow">Saywell</span>
+          <h1 style="font-size:clamp(34px,4.6vw,54px);margin-top:10px">What's coming up?</h1>
+          <p class="muted" style="max-width:640px;margin:8px 0 0">Pick one. Saywell helps you prepare, stays with you while it happens, and tells you how it went.</p>
+        </div>
+        <div class="tiles" id="tiles">
+          <button type="button" class="tile" data-c="meeting"><span class="t-icon">💼</span><b>Meeting</b><span>Calls, pitches and catch-ups</span></button>
+          <button type="button" class="tile" data-c="interview"><span class="t-icon">🎯</span><b>Job interview</b><span>The questions you'll get, answered from your CV</span></button>
+          <button type="button" class="tile pro-mode" data-c="tricky"><span class="t-icon">🧭</span><b>Tricky talk <span class="pro-tag">Pro</span></b><span>A pay rise, hard feedback, a dispute</span></button>
+          <button type="button" class="tile pro-mode" data-c="dating"><span class="t-icon">💬</span><b>Dating <span class="pro-tag">Pro</span></b><span>Replies, chat temperature and your texting score</span></button>
+          <button type="button" class="tile" data-c="listen"><span class="t-icon">🎧</span><b>Listen and learn</b><span>Podcasts, talks and lectures</span></button>
+        </div>
       </div>
-      <div class="setup-grid" id="setupGrid">
+      <div id="prepHead" hidden style="margin:4px 0 22px">
+        <button type="button" class="link-back" id="backHome">← Something else</button>
+        <span class="eyebrow" id="prepEyebrow" style="display:block;margin-top:14px"></span>
+        <h1 style="font-size:clamp(32px,4.2vw,50px);margin-top:10px" id="prepH1"></h1>
+      </div>
+      <div class="setup-grid" id="setupGrid" hidden>
         <form class="panel stack" id="briefForm" novalidate>
           <div class="field" id="titleField" hidden><label for="meetingTitle">Meeting name</label>
             <input type="text" id="meetingTitle" placeholder="Acme pilot pitch">
@@ -259,7 +275,7 @@
     <!-- ended -->
     <section id="live-done" hidden>
       <div style="margin:8px 0 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between">
-        <div><span class="eyebrow">Meeting ended</span><h1 style="font-size:clamp(32px,4vw,48px);margin-top:10px">Debrief</h1></div>
+        <div><span class="eyebrow" id="doneEyebrow">Meeting ended</span><h1 style="font-size:clamp(32px,4vw,48px);margin-top:10px">Debrief</h1></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn" type="button" id="copyDebrief">Copy debrief</button>
           <button class="btn ghost" type="button" id="dlAll">Download debrief and transcript</button>
