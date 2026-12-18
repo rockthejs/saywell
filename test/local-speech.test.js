@@ -18,3 +18,11 @@ test("long on-device results are cut into regular chunks", async () => {
   assert.equal(chunkCut(60, 45, 21000), 0, "too few new words since the last cut");
   assert.equal(chunkCut(65, 45, 21000), 62);
 });
+
+test("chunks of one long sentence read as one sentence", () => {
+  assert.equal(punctuateIfBare("so you built it for twenty dollars and you", { more: true }), "So you built it for twenty dollars and you…");
+  assert.equal(punctuateIfBare("did it on your own with no code", { cont: true, question: false }), "…did it on your own with no code.");
+  assert.equal(punctuateIfBare("how much did the app cost you", { more: true }), "How much did the app cost you…");
+  assert.equal(punctuateIfBare("to build in the end", { cont: true, question: true }), "…to build in the end?");
+  assert.equal(punctuateIfBare("and then,", { more: true }), "And then…");
+});

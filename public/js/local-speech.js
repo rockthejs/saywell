@@ -29,12 +29,18 @@ export async function ensureLocal(lang) {
 const QUESTION_START = /^(what|how|when|where|why|who|whom|whose|which|can|could|would|will|won't|do|does|did|didn't|is|isn't|are|aren't|was|were|should|shall|have|has|may|might|any|anyone|anything)\b/i;
 
 /** On-device recognisers often return bare text. Add a capital and an ending so the adviser can spot questions. */
-export function punctuateIfBare(text) {
+// When long speech is cut into chunks: `cont` means this chunk carries on from the last one (no capital,
+// leading "…"), `more` means the sentence carries on in the next one (trailing "…" instead of a full stop),
+// and `question` says whether the whole sentence started like a question.
+export function punctuateIfBare(text, { cont = false, more = false, question } = {}) {
   let t = String(text || "").trim();
   if (!t) return t;
-  t = t[0].toUpperCase() + t.slice(1);
-  if (/[.?!…]$/.test(t)) return t;
-  return t + (QUESTION_START.test(t) ? "?" : ".");
+  if (cont) t = "…" + t;
+  else t = t[0].toUpperCase() + t.slice(1);
+  if (/[.?!…,;:]$/.test(t)) return more ? t.replace(/[,;:]$/, "") + "…" : t;
+  if (more) return t + "…";
+  const q = question ?? QUESTION_START.test(t);
+  return t + (q ? "?" : ".");
 }
 
 
@@ -100,8 +106,8 @@ export class LocalSpeechStream {
     const emitted = new Map();   // result index -> words already sent as turns
     rec.onresult = (e) => {
       let partial = "";
-      const send = (words) => {
-        const clean = punctuateIfBare(words.join(" "));
+      const send = (words, opts) => {
+        const clean = punctuateIfBare(words.join(" "), opts);
         if (!clean) return;
         const durationMs = this.turnStart ? Date.now() - this.turnStart : words.length * 380;
         this.onTurn({ text: clean, durationMs });
@@ -109,15 +115,16 @@ export class LocalSpeechStream {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i], words = (r[0] ? r[0].transcript : "").trim().split(/\s+/).filter(Boolean);
         const done = emitted.get(i) || 0;
+        const question = QUESTION_START.test(words.join(" "));
         if (r.isFinal) {
           this.onPartial("");
-          if (words.length > done) send(words.slice(done));
+          if (words.length > done) send(words.slice(done), { cont: done > 0, question });
           emitted.delete(i);
           this.turnStart = 0;
         } else {
           if (!this.turnStart) this.turnStart = Date.now();
           const cut = chunkCut(words.length, done, Date.now() - this.turnStart);
-          if (cut > done) { send(words.slice(done, cut)); emitted.set(i, cut); this.turnStart = Date.now(); }
+          if (cut > done) { send(words.slice(done, cut), { cont: done > 0, more: true }); emitted.set(i, cut); this.turnStart = Date.now(); }
           partial += (partial ? " " : "") + words.slice(emitted.get(i) || 0).join(" ");
         }
       }
