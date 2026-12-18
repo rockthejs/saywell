@@ -38,8 +38,9 @@ export function applySubscriptionEvent(db, event, prices) {
 }
 
 /** What a user may still use this month, in seconds. */
-export function remaining(db, user, kind, plans, sessionSeconds = 0) {
-  const plan = planFor(user);
+export function remaining(db, user, kind, plans, sessionSeconds = 0, { asPro = false } = {}) {
+  // asPro: admins get Pro limits without a subscription, so the limits match what the app shows them.
+  const plan = asPro && planFor(user) === "free" ? "pro" : planFor(user);
   const used = db.usage(user.id, kind);
   if (kind === "dictate") {
     const limit = (plan === "free" ? plans.free.dictateMinutes : plans.pro.dictateMinutes) * 60;

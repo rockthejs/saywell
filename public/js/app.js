@@ -7,8 +7,7 @@ import { initMeetings, showMeetings } from "./meetings.js";
 let me = null;
 const PLAN_COPY = {
   free: { name: "Free", price: "£0", per: "", bullets: ["3 conversations a month, up to 30 minutes each", "Job interview prep with company news", "Debrief and score after every conversation", "60 minutes of dictation"] },
-  pro:  { name: "Pro", price: "£12", per: "a month", bullets: ["Up to 20 hours of live help a month", "Tricky talk and Dating, with chat temperature and texting score", "High-accuracy speech option", "20 hours of dictation", "A generous monthly AI allowance (fair use)"] },
-  team: { name: "Team", price: "£20", per: "per seat a month", bullets: ["Everything in Pro", "Shared briefs for pitches", "Priority support"] }
+  pro:  { name: "Pro", price: "£12", per: "a month", bullets: ["20 hours of live help a month", "Tricky talk and Dating, with chat temperature and texting score", "High-accuracy speech", "20 hours of dictation", "A generous monthly AI allowance (fair use)"] }
 };
 
 function route() {
@@ -27,30 +26,45 @@ function renderAccount() {
   $("#acctEmail").textContent = me.email;
   if (me.edition === "client") {
     $("#usagePanel").innerHTML = `<h3>${esc(me.displayName || me.email)}</h3><p class="muted" style="margin:0">Signed in with your organisation's Open WebUI account${me.isManager ? ", with management access to saved meetings" : ""}. There are no plans or limits on this installation.</p>`;
-    $("#plans").innerHTML = ""; $("#manageBilling").hidden = true; $("#deleteAcct").hidden = true;
+    $("#plans").innerHTML = ""; $("#planTerms").hidden = true; $("#manageBilling").hidden = true; $("#dataLink").hidden = true;
     return;
   }
   const live = me.usage.live, dict = me.usage.dictate;
-  const bar = (used, limit) => `<div class="usage-bar"><i style="width:${Math.min(100, limit ? used / limit * 100 : 0)}%"></i></div>`;
-  $("#usagePanel").innerHTML = `<h3>This month</h3>
-    <div class="label">Conversations</div>${bar(live.used, live.limit)}<div class="note" style="margin:0 0 12px">${live.kind === "sessions" ? `${live.used} of ${live.limit} free conversations used` : `${live.used} of ${live.limit} minutes used`}</div>
-    <div class="label">Dictation</div>${bar(dict.used, dict.limit)}<div class="note" style="margin:0">${dict.used} of ${dict.limit} minutes used</div>
-    ${me.fairUse && !me.fairUse.unlimited ? `<div class="label" style="margin-top:12px">AI allowance</div>${bar(me.fairUse.percent, 100)}<div class="note" style="margin:0">${me.fairUse.percent}% used. Covers cards, summaries, prep, replies and debriefs. Resets on ${new Date(me.fairUse.resetsOn).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.</div>` : ""}
-    ${me.periodEnd ? `<p class="note">Your plan renews on ${new Date(me.periodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</p>` : ""}`;
+  const pct = (used, limit) => Math.min(100, limit ? Math.round(used / limit * 100) : 0);
+  const meter = (label, value, used, limit, foot) => `<div class="u-meter"><div class="u-label">${label}</div><div class="meter-num">${value}</div><div class="usage-bar"><i style="width:${pct(used, limit)}%"></i></div><div class="note">${foot}</div></div>`;
+  const fu = me.fairUse && !me.fairUse.unlimited ? me.fairUse : null;
+  const resets = fu ? new Date(fu.resetsOn).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
+  $("#usagePanel").innerHTML = `<div class="usage-head"><h3>This month</h3>${me.periodEnd ? `<span class="note">Renews ${new Date(me.periodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</span>` : resets ? `<span class="note">Resets ${resets}</span>` : ""}</div>
+    <div class="u-meters">
+      ${live.kind === "sessions" ? meter("Conversations", `${live.used}<small> of ${live.limit}</small>`, live.used, live.limit, "Up to 30 minutes each") : meter("Live help", `${Math.round(live.used / 60 * 10) / 10}<small> of ${live.limit / 60} hrs</small>`, live.used, live.limit, `${live.used} minutes used`)}
+      ${(dict.limit >= 600 ? meter("Dictation", `${Math.round(dict.used / 6) / 10}<small> of ${Math.round(dict.limit / 60)} hrs</small>`, dict.used, dict.limit, `${dict.used} minutes used`) : meter("Dictation", `${dict.used}<small> of ${dict.limit} min</small>`, dict.used, dict.limit, "Speak, get clean text"))}
+      ${fu ? meter("AI allowance", `${fu.percent}<small>%</small>`, fu.percent, 100, "Cards, prep, replies, debriefs") : meter("AI allowance", "No limit", 0, 1, "Admin account")}
+    </div>`;
   const plans = $("#plans"); plans.innerHTML = "";
-  for (const key of ["free", "pro", "team"]) {
-    const p = PLAN_COPY[key], current = me.plan === key;
-    const priceId = key === "pro" ? me.paddle.pricePro : key === "team" ? me.paddle.priceTeam : "";
+  const tick = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const gotPro = me.plan === "pro" || me.pro;
+  for (const key of ["free", "pro"]) {
+    const p = PLAN_COPY[key];
+    const current = key === "pro" ? gotPro : !gotPro;
     const div = document.createElement("div");
-    div.className = "panel plan" + (current ? " current" : "");
-    div.innerHTML = `<h3>${p.name}${current ? ' <span class="badge pro">Your plan</span>' : ""}</h3>
-      <div class="price">${p.price}<small> ${p.per}</small></div><ul>${p.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`;
-    if (!current && key !== "free") {
-      const b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = `Upgrade to ${p.name}`;
-      b.disabled = !priceId || !me.paddle.clientToken;
-      if (b.disabled) b.title = "Payments aren't set up on this server yet.";
-      b.addEventListener("click", () => checkout(priceId));
-      div.appendChild(b);
+    div.className = "plan-card " + key + (current ? " current" : "");
+    div.innerHTML = `<div class="plan-top"><h3>${key === "pro" ? '<span class="strike">Free</span> ' : ""}${p.name}</h3>${current ? '<span class="plan-flag">Your plan</span>' : key === "pro" ? '<span class="plan-flag">Everything unlocked</span>' : ""}</div>
+      <div class="price">${p.price}<small> ${p.per || "forever"}</small></div>
+      <ul>${p.bullets.map((b) => `<li>${tick}<span>${esc(b)}</span></li>`).join("")}</ul>`;
+    if (key === "pro") {
+      const foot = document.createElement("div"); foot.className = "plan-foot";
+      if (me.plan === "pro") foot.innerHTML = '<p>Thanks for backing Saywell. Manage or cancel any time below.</p>';
+      else if (me.pro) foot.innerHTML = '<p>You have everything in Pro through your admin account.</p>';
+      else {
+        const ready = !!(me.paddle.pricePro && me.paddle.clientToken);
+        const b = document.createElement("button"); b.className = "btn plan-cta"; b.type = "button";
+        b.textContent = ready ? "Get Pro for £12 a month" : "Pro opens soon";
+        b.disabled = !ready;
+        b.addEventListener("click", () => checkout(me.paddle.pricePro));
+        foot.append(b);
+        const n = document.createElement("p"); n.textContent = "30-day money-back guarantee. Cancel any time."; foot.append(n);
+      }
+      div.append(foot);
     }
     plans.appendChild(div);
   }

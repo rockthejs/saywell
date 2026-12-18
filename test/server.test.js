@@ -240,6 +240,17 @@ test("admin stats are admins-only and contain counts, not content", async () => 
   assert.ok(!JSON.stringify(ok.json).includes("NIGHTJAR"));
 });
 
+test("admins get Pro limits, not the free plan's", async () => {
+  const { remaining } = await import("../server/billing.js");
+  const fakeDb = { usage: () => ({ seconds: 600, sessions: 2 }) };
+  const plans = { free: { dictateMinutes: 60, liveSessions: 3, liveSessionMinutes: 30 }, pro: { dictateMinutes: 1200, liveMinutes: 1200 } };
+  const freeUser = { subscription_status: null };
+  assert.equal(remaining(fakeDb, freeUser, "live", plans).plan, "free");
+  const admin = remaining(fakeDb, freeUser, "live", plans, 0, { asPro: true });
+  assert.equal(admin.plan, "pro"); assert.equal(admin.limit, 1200 * 60);
+  assert.equal(remaining(fakeDb, freeUser, "dictate", plans, 0, { asPro: true }).limit, 1200 * 60);
+});
+
 test("static files and path traversal", async () => {
   const r = await fetch(base + "/../server/config.js");
   assert.notEqual(r.status, 200);

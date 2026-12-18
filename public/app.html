@@ -201,7 +201,7 @@
             <div class="field"><span class="label">Speech recognition</span>
               <div class="radio-cards">
                 <label><input type="radio" name="engine" value="local" checked><b>On this laptop</b><span>Free and private. Audio never leaves your computer.</span></label>
-                <label><input type="radio" name="engine" value="cloud"><b>High accuracy</b><span id="cloudNote">Pro and Team plans.</span></label>
+                <label><input type="radio" name="engine" value="cloud"><b>High accuracy</b><span id="cloudNote">Pro plan.</span></label>
               </div>
               <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
                 <select id="speechLang" style="width:auto"><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option></select>
@@ -374,17 +374,16 @@
   </main>
 
   <main id="view-account" hidden>
-    <div style="margin:8px 0 22px"><span class="eyebrow">Account</span><h1 style="font-size:clamp(34px,4.6vw,54px);margin:10px 0 8px">Your account</h1><p class="muted" style="margin:0" id="acctEmail"></p></div>
+    <div style="margin:8px 0 22px"><span class="eyebrow">Account</span><h1 style="font-size:clamp(34px,4.6vw,54px);margin:10px 0 8px">Your account</h1><p class="muted" style="margin:0">Signed in as <span id="acctEmail"></span></p></div>
     <div class="stack">
       <div class="panel" id="usagePanel"></div>
-      <div class="panel"><h3>Tools</h3><p class="muted" style="margin:0"><a href="#dictate">Dictate</a>: speak, and get clean text to paste anywhere. Your dictation minutes are shown above.</p></div>
       <div class="plans" id="plans"></div>
       <p class="note" id="planTerms" style="margin:0">Paid plans renew monthly until you cancel. By upgrading you agree to our <a href="/terms" target="_blank">terms</a> and <a href="/refunds" target="_blank">refund policy</a> (30-day money-back guarantee). Payments are handled by Paddle.com, our Merchant of Record. <a href="/privacy" target="_blank">Privacy</a>.</p>
       <div class="msg" id="billMsg" role="status"></div>
       <div class="panel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
         <button class="btn ghost" type="button" id="manageBilling" hidden>Manage billing and invoices</button>
         <button class="btn ghost" type="button" id="signOut">Sign out</button>
-        <a class="link-back" href="#data" style="margin-left:auto">Your data and deleting your account →</a>
+        <a class="link-back" href="#data" id="dataLink" style="margin-left:auto">Your data and deleting your account →</a>
       </div>
 
     </div>

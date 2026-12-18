@@ -80,12 +80,11 @@ These terms are a contract between you and {CO_FULL} ("we", "us"). By creating a
 Saywell gives you a live meeting adviser ("Saywell Live") and dictation ("Saywell Dictate") in your web browser. Saywell Live listens to a meeting you run or join and shows short suggestions, called cards, about what to say next. It can also write a debrief afterwards.
 
 ## 2. Accounts
-You need a valid email address. Keep access to that email secure, because sign-in links are sent there. Accounts are for one person, unless you're on a Team plan. You must be 18 or over.
+You need a valid email address. Keep access to that email secure, because sign-in links are sent there. Accounts are for one person. You must be 18 or over.
 
 ## 3. Plans, payment and renewal
 - **Free:** 3 meetings a month of up to 30 minutes each, and 60 minutes of dictation.
 - **Pro:** £12 a month for up to 20 hours of live help a month, Tricky talk and Dating, and dictation, within the monthly fair use allowance described below.
-- **Team:** £20 per seat a month, with the same limits per seat.
 - **Merchant of record:** Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle handles payment, invoices, sales tax and refunds, and [Paddle's buyer terms](https://www.paddle.com/legal/checkout-buyer-terms) also apply to your purchase.
 - **Billing:** paid plans are billed monthly in advance and renew automatically each month until you cancel. Prices include VAT or sales tax where it applies, calculated by Paddle at checkout.
 - **Cancelling:** you can cancel at any time from Account, then Manage billing and invoices, or through [paddle.net](https://paddle.net). You keep paid features until the end of the month you've paid for, and you won't be charged again.

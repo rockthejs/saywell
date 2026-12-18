@@ -34,7 +34,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
   // Client installs have no plans or limits: it's their own hardware.
   const rem = (user, kind, sessionSeconds = 0) => client
     ? { plan: "client", left: 1e9, used: 0, limit: 0, sessionsLeft: 1e9 }
-    : remaining(db, user, kind, config.plans, sessionSeconds);
+    : remaining(db, user, kind, config.plans, sessionSeconds, { asPro: (config.adminEmails || []).includes(user.email) });
   const secure = config.baseUrl.startsWith("https://");
   const origin = () => new URL(config.baseUrl).origin;
   // Token counts per job and model, for working out the real cost per meeting hour. No content.
