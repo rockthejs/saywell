@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { join, normalize, extname, resolve } from "node:path";
 import { signSession, verifySession, sessionCookie, clearCookie, newLoginToken, hashToken, validEmail, sendLoginEmail } from "./auth.js";
 import { casesFor, MODELS as EVAL_MODELS } from "./eval-cases.js";
-import { runEval, discoverModels } from "./eval.js";
+import { runEval, discoverModels, tinyPdf } from "./eval.js";
 import { timingSafeEqual } from "node:crypto";
 import { verifyPaddleSignature, applySubscriptionEvent, planFor, remaining, portalUrl, paddleApiBase } from "./billing.js";
 import { sttSocketUrl } from "./providers.js";
@@ -671,6 +671,20 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const token = String(req.headers["x-eval-token"] || "");
       if (!config.evalToken || client || token.length !== config.evalToken.length || !timingSafeEqual(Buffer.from(token), Buffer.from(config.evalToken))) throw new HttpError(404, "Not found.");
       const body = await readJson(req, 4096);
+      if (body.pdfCheck) {
+        // Reads a tiny built-in PDF with each model, to prove PDF reading works on the current route.
+        const pdf = [{ name: "check.pdf", data: tinyPdf("Saywell PDF check. The secret word is marmalade.").toString("base64") }];
+        const out = {};
+        for (const job of ["live", "debrief"]) {
+          const t0 = Date.now();
+          try {
+            const parts = pdfParts(pdf, job);
+            const text = await complete({ ai: config.ai, job, system: "Answer in one word.", user: withFiles("What is the secret word in the attached PDF?", parts), plugins: PDF_PLUGIN, maxTokens: 200, fetchImpl });
+            out[job] = { model: config.ai[job].model, ok: /marmalade/i.test(text), ms: Date.now() - t0, reply: String(text).slice(0, 80) };
+          } catch (e) { out[job] = { model: config.ai[job].model, ok: false, error: String(e && e.message || e).slice(0, 200) }; }
+        }
+        return send(res, 200, { engine: PDF_PLUGIN[0].pdf.engine, pdf: out });
+      }
       if (body.discover) return send(res, 200, { models: await discoverModels({ config, fetchImpl, match: body.match && String(body.match).slice(0, 200), region: body.region === "eu" ? "eu" : "" }) });
       const tier = body.tier === "smart" ? "smart" : "fast";
       const models = Array.isArray(body.models) && body.models.length ? body.models.slice(0, 10).map(String) : EVAL_MODELS[tier];

@@ -1,6 +1,6 @@
 import html, re, pathlib
 OUT = pathlib.Path("/home/claude/saywell/public")
-UPDATED = "17 December 2026"
+UPDATED = "19 December 2026"
 CO = "Chinaboy Media Ltd"
 CO_FULL = "Chinaboy Media Ltd (company number 05786594, registered in England and Wales), trading as Saywell"
 ADDR = "Unit 3 Crown Ind. Est., Poland Street, Manchester, M4 6BN, United Kingdom"
@@ -174,7 +174,7 @@ We keep your email address, your plan and how much you've used Saywell. We never
 ## Meetings and dictation
 - **Speech on your device:** in Chrome and Edge, speech is usually turned into text by your own browser and never leaves your computer.
 - **Cloud speech:** if your browser can't do that (for example Safari, Firefox or Brave), your audio goes from your browser to our speech provider, AssemblyAI, in the EU. It's transcribed and not kept.
-- **Cards and debriefs:** the text of the conversation, your brief and your notes are sent through OpenRouter, with zero data retention enforced, to an AI model hosted in Europe (for example Anthropic's Claude on Google Cloud or Amazon Web Services). They're processed and not kept, and not used to train models.
+- **Cards, debriefs, prep and replies:** the text of the conversation, your brief, your notes, and anything you add for interview prep, Tricky talk or Dating replies are sent through OpenRouter's European service, with zero data retention enforced, to an AI model hosted in Europe: Anthropic's Claude on Google Cloud or Amazon Web Services, or OpenAI's GPT on Microsoft Azure. They're processed and not kept, and not used to train models.
 - **Filling in a brief and interview prep:** text you paste and files you add (such as a job advert or your CV) go the same way to fill in your brief and write your prep. Word and text files are read in your browser; PDFs are sent to be read. None of it is kept, and a CV you ask us to remember stays in your browser, not on our servers. For interview prep, the company name you type (and nothing else) is also searched on the web through Exa for recent news.
 - **Tricky conversations and dating messages (Pro):** what you type, and any screenshots or files you add, go the same way to write your prep or suggested replies, and aren't kept. Dating screenshots usually show another person's profile and messages, so only add what you're comfortable sharing, and don't include anything they told you in confidence.
 - **Running summary and look-ups:** the same route writes the "So far" summary during a meeting. If you tap a highlighted term to learn more, the word or phrase you tapped (and nothing else from your meeting) is also searched on the web through OpenRouter's search partner, Exa, and the result is explained using your meeting for context.
@@ -187,7 +187,7 @@ We use these service providers, who process data for us under contract:
 - **Resend** (sign-in emails, EU region)
 - **Cloudflare** (domain name service and forwarding of emails sent to our addresses)
 - **AssemblyAI** (cloud speech, EU region)
-- **OpenRouter** and the AI provider it routes to (cards, summaries and debriefs, zero retention), and Exa (web search for a term you tap, which receives only that term)
+- **OpenRouter** (European service) and the AI provider it routes to, Anthropic via Google Cloud or Amazon Web Services, or OpenAI via Microsoft Azure, all in Europe (cards, summaries, debriefs, prep and replies, zero retention), and Exa (web search for a term you tap, which receives only that term)
 - **Google Fonts** (the website's typefaces, which means your browser contacts Google)
 
 We may also share data with professional advisers, such as lawyers and accountants, and with authorities where the law requires it. We don't sell personal data or use it for advertising.

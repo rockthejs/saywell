@@ -22,7 +22,7 @@ We keep your email address, your plan, and how many minutes you've used. We neve
 
 - **On-device speech** (the default in Chrome and Edge): your audio and its transcript are processed by your browser and never leave your computer.
 - **Cloud speech (only in browsers without on-device speech):** your audio goes from your browser directly to our speech provider, AssemblyAI (EU region). It is transcribed and not retained, under their zero-retention terms.
-- **Adviser cards and debriefs:** the transcript, your brief and your notes are sent through OpenRouter, with zero data retention enforced, to an AI model hosted in the EU, for example Anthropic's Claude on Google Cloud. They are processed and not retained.
+- **Adviser cards and debriefs:** the transcript, your brief and your notes are sent through OpenRouter, with zero data retention enforced, through OpenRouter's European service to an AI model hosted in Europe: Anthropic's Claude on Google Cloud or Amazon Web Services, or OpenAI's GPT on Microsoft Azure. This also covers interview prep, Tricky talk and Dating replies. They are processed and not retained.
 - **In your browser:** the transcript, cards and debrief exist only in your browser tab. Closing the tab deletes them. We never receive or store them.
 
 ## Telling other people in your meetings
@@ -35,7 +35,7 @@ If you use Saywell in a meeting, you're responsible for telling the other partic
 - Resend (sign-in emails)
 - [Host, e.g. Railway] (servers, [region])
 - AssemblyAI (speech, EU)
-- OpenRouter and the model provider it routes to (AI, zero retention)
+- OpenRouter (European service) and the model provider it routes to: Anthropic via Google Cloud or AWS, or OpenAI via Microsoft Azure, in Europe (AI, zero retention)
 
 We don't sell data or use it for advertising.
 
