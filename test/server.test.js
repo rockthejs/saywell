@@ -271,6 +271,19 @@ test("admin checks are admins-only and run every live model plus PDF reading", a
   assert.deepEqual(r.json.checks.map((c) => c.name), ["Live cards", "Free Dating replies", "Interview prep", "PDF reading (fast model)", "PDF reading (smart model)"]);
 });
 
+test("screenshots can be shared to Saywell from Android's share menu", async () => {
+  const { readFileSync } = await import("node:fs");
+  const m = JSON.parse(readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
+  assert.equal(m.share_target.action, "/share-target");
+  assert.equal(m.share_target.method, "POST");
+  assert.equal(m.share_target.params.files[0].name, "shots");
+  const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  assert.match(sw, /pathname === "\/share-target"/);
+  const r = await fetch(base + "/share-target", { method: "POST", body: new FormData(), redirect: "manual" });
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/app#dating");
+});
+
 test("admins get Pro limits, not the free plan's", async () => {
   const { remaining } = await import("../server/billing.js");
   const fakeDb = { usage: () => ({ seconds: 600, sessions: 2 }) };

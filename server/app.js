@@ -666,6 +666,13 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       try { res.end(); } catch { /* gone */ }
     },
 
+    // Android's share menu posts here. The app's service worker normally answers it; this covers the
+    // rare case where it isn't running yet. Nothing shared is read or kept.
+    "POST /share-target": async (req, res) => {
+      req.resume();
+      res.statusCode = 303; res.setHeader("Location", "/app#dating"); res.end();
+    },
+
     "POST /api/feedback": async (req, res) => {
       checkOrigin(req);
       requireUser(req);

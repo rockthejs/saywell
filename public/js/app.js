@@ -3,6 +3,7 @@ import { api, $, $$, esc, toast, store } from "./api.js";
 import { initLive, usageLine } from "./live.js";
 import { initDictate, usage as dictateUsage } from "./dictate.js";
 import { initMeetings, showMeetings } from "./meetings.js";
+import { initInstallTip } from "./install.js";
 
 let me = null;
 const PLAN_COPY = {
@@ -170,6 +171,7 @@ async function boot() {
   $$("[data-appname]").forEach((el) => { el.textContent = me.appName; });
   document.title = me.appName;
   initLive(me); initDictate(me);
+  if (me.edition !== "client") initInstallTip();
   $("#nameAsk").addEventListener("submit", (e) => {
     e.preventDefault();
     const v = $("#nameIn").value.trim().replace(/\s+/g, " ").slice(0, 30);

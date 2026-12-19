@@ -548,6 +548,37 @@ export function initLive(me) {
   $("#redoDebrief").addEventListener("click", writeDebrief);
   window.addEventListener("beforeunload", (e) => { if (M && (M.state === "live" || M.state === "done")) { e.preventDefault(); e.returnValue = ""; } });
   usageLine();
+  openFromLink();
+}
+
+// Opening Saywell from the "Dating replies" shortcut, or with screenshots shared from another app.
+async function openFromLink() {
+  const shared = new URLSearchParams(location.search).has("shared");
+  if (location.hash !== "#dating" && !shared) { await pickUpShared(); return; }
+  history.replaceState(null, "", "/app#live");
+  pickConvo("dating");
+  await pickUpShared();
+}
+async function pickUpShared() {
+  if (!("caches" in window)) return;
+  try {
+    if (!(await caches.has("saywell-share"))) return;
+    const cache = await caches.open("saywell-share");
+    const keys = await cache.keys();
+    if (!keys.length) return;
+    const files = [];
+    let text = "";
+    for (const req of keys) {
+      const res = await cache.match(req);
+      if (new URL(req.url).pathname === "/shared/text") text = await res.text();
+      else files.push(new File([await res.blob()], decodeURIComponent(res.headers.get("x-name") || "screenshot.png"), { type: res.headers.get("content-type") || "image/png" }));
+    }
+    await caches.delete("saywell-share");
+    if (convo !== "dating") pickConvo("dating");
+    if (files.length) await addFiles("dtFiles", files);
+    if (text && !$("#dtChat").value.trim()) $("#dtChat").value = text;
+    $("#dtNote").textContent = files.length ? `Got ${files.length === 1 ? "your screenshot" : `${files.length} screenshots`}. Add the other side of the chat if it's missing, then tap Get replies.` : "Got what you shared. Tap Get replies.";
+  } catch { /* nothing to pick up */ }
 }
 
 export function usageLine(me = account) {

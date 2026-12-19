@@ -449,3 +449,8 @@ kbd { font: 500 12px var(--font-mono); border: 1px solid var(--rule); border-bot
 .allow-line.empty { color: var(--strike); }
 
 #afTricky > fieldset, #afDating > fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+/* Home screen tip (phones) */
+.install-tip { margin: 18px 0 0; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); }
+.install-tip p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+.install-actions { display: flex; flex-wrap: wrap; gap: 8px; }
