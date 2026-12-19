@@ -671,6 +671,17 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       const token = String(req.headers["x-eval-token"] || "");
       if (!config.evalToken || client || token.length !== config.evalToken.length || !timingSafeEqual(Buffer.from(token), Buffer.from(config.evalToken))) throw new HttpError(404, "Not found.");
       const body = await readJson(req, 4096);
+      if (body.routeCheck) {
+        // Shows how OpenRouter answers this key on the global and EU addresses (status and its error message only).
+        const key = ((config.ai.providers || {}).openrouter || {}).key || "";
+        const out = {};
+        for (const [name, base] of [["global", "https://openrouter.ai/api/v1"], ["eu", "https://eu.openrouter.ai/api/v1"]]) {
+          const info = await fetchImpl(`${base}/key`, { headers: { authorization: `Bearer ${key}` } }).then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 400) })).catch((e) => ({ error: String(e.message || e) }));
+          const chat = await fetchImpl(`${base}/chat/completions`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", max_tokens: 5, messages: [{ role: "user", content: "Say ok" }], provider: { zdr: true, data_collection: "deny" } }) }).then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 400) })).catch((e) => ({ error: String(e.message || e) }));
+          out[name] = { key: info, chat };
+        }
+        return send(res, 200, out);
+      }
       if (body.pdfCheck) {
         // Reads a tiny built-in PDF with each model, to prove PDF reading works on the current route.
         const pdf = [{ name: "check.pdf", data: tinyPdf("Saywell PDF check. The secret word is marmalade.").toString("base64") }];
