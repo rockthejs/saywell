@@ -259,6 +259,18 @@ test("admin stats are admins-only and contain counts, not content", async () => 
   assert.ok(!JSON.stringify(ok.json).includes("NIGHTJAR"));
 });
 
+test("admin checks are admins-only and run every live model plus PDF reading", async () => {
+  const saved = config.adminEmails;
+  config.adminEmails = [];
+  assert.equal((await api("POST", "/api/admin/checks", {})).status, 403);
+  config.adminEmails = ["john@example.com"];
+  const r = await api("POST", "/api/admin/checks", {});
+  config.adminEmails = saved;
+  assert.equal(r.status, 200);
+  assert.match(r.json.route, /openrouter/);
+  assert.deepEqual(r.json.checks.map((c) => c.name), ["Live cards", "Free Dating replies", "Interview prep", "PDF reading (fast model)", "PDF reading (smart model)"]);
+});
+
 test("admins get Pro limits, not the free plan's", async () => {
   const { remaining } = await import("../server/billing.js");
   const fakeDb = { usage: () => ({ seconds: 600, sessions: 2 }) };

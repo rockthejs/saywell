@@ -40,6 +40,7 @@ function renderAccount() {
       ${(dict.limit >= 600 ? meter("Dictation", `${Math.round(dict.used / 6) / 10}<small> of ${Math.round(dict.limit / 60)} hrs</small>`, dict.used, dict.limit, `${dict.used} minutes used`) : meter("Dictation", `${dict.used}<small> of ${dict.limit} min</small>`, dict.used, dict.limit, "Speak, get clean text"))}
       ${fu ? meter("AI allowance", `${fu.percent}<small>%</small>`, fu.percent, 100, "Cards, prep, replies, debriefs") : meter("AI allowance", "No limit", 0, 1, "Admin account")}
     </div>`;
+  $("#adminLink").hidden = !me.isAdmin;
   const plans = $("#plans"); plans.innerHTML = "";
   const tick = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const gotPro = me.plan === "pro" || me.pro;

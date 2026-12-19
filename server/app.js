@@ -172,6 +172,45 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
     return { value: v, verdict: t(x.verdict, 100), good: list(x.good), work: list(x.work) };
   }
   const withFiles = (text, parts) => (parts.length ? [{ type: "text", text }, ...parts] : text);
+
+  // Reads a tiny built-in PDF with the live and smart models, to prove PDF reading works on the current route.
+  async function pdfCheck() {
+    const pdf = [{ name: "check.pdf", data: tinyPdf("Saywell PDF check. The secret word is marmalade.").toString("base64") }];
+    const out = {};
+    await Promise.all(["live", "debrief"].map(async (job) => {
+      const t0 = Date.now();
+      try {
+        const parts = pdfParts(pdf, job);
+        const text = await complete({ ai: config.ai, job, system: "Answer in one word.", user: withFiles("What is the secret word in the attached PDF?", parts), plugins: PDF_PLUGIN, maxTokens: 200, fetchImpl });
+        out[job] = { model: config.ai[job].model, ok: /marmalade/i.test(text), ms: Date.now() - t0, reply: String(text).slice(0, 80) };
+      } catch (e) { out[job] = { model: config.ai[job].model, ok: false, ms: Date.now() - t0, error: String(e && e.message || e).slice(0, 200) }; }
+    }));
+    return out;
+  }
+
+  // The admin page's "Run checks": the models and route that are live now, with test scripts only.
+  async function adminChecks() {
+    const or = (config.ai.providers || {}).openrouter || {};
+    const route = /\/\/eu\./.test(or.baseUrl || "") ? "Europe (eu.openrouter.ai)" : "Standard (openrouter.ai)";
+    const evalOne = async (name, tier, job, caseIds) => {
+      const model = (config.ai[job] || config.ai.live).model;
+      try {
+        const r = await runEval({ config, fetchImpl, cases: casesFor(tier).filter((c) => caseIds.includes(c.id)), models: [model], judge: false });
+        const sm = r.summary[0] || {};
+        const bad = r.results.filter((x) => x.err || !x.readable);
+        return { name, model, ok: !bad.length && sm.calls > 0, ms: sm.medianMs, cost: sm.avgCost, detail: bad.length ? bad.map((x) => `${x.case}: ${x.err || "couldn't read the reply"}`).join("; ") : `${sm.readable} of ${sm.calls} replies readable` };
+      } catch (e) { return { name, model, ok: false, detail: String(e && e.message || e).slice(0, 200) }; }
+    };
+    const [pdf, ...rest] = await Promise.all([
+      pdfCheck(),
+      evalOne("Live cards", "fast", "live", ["interview-salary", "tricky-defensive"]),
+      evalOne("Free Dating replies", "fast", "dating", ["dating-banter"]),
+      evalOne("Interview prep", "smart", "debrief", ["prep"])
+    ]);
+    const pdfRows = Object.entries(pdf).map(([job, p]) => ({ name: `PDF reading (${job === "live" ? "fast model" : "smart model"})`, model: p.model, ok: p.ok, ms: p.ms, detail: p.error || (p.ok ? "Read the test PDF correctly" : `Replied "${p.reply}"`) }));
+    return { route, ranAt: new Date().toISOString(), checks: [...rest, ...pdfRows] };
+  }
+
   // Pro-only features. Admins get them too, so they can be tried before billing is switched on.
   const hasPro = (user) => Boolean(client) || planFor(user) !== "free" || (config.adminEmails || []).includes(user.email);
   function requirePro(user, what) {
@@ -682,20 +721,7 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
         }
         return send(res, 200, out);
       }
-      if (body.pdfCheck) {
-        // Reads a tiny built-in PDF with each model, to prove PDF reading works on the current route.
-        const pdf = [{ name: "check.pdf", data: tinyPdf("Saywell PDF check. The secret word is marmalade.").toString("base64") }];
-        const out = {};
-        for (const job of ["live", "debrief"]) {
-          const t0 = Date.now();
-          try {
-            const parts = pdfParts(pdf, job);
-            const text = await complete({ ai: config.ai, job, system: "Answer in one word.", user: withFiles("What is the secret word in the attached PDF?", parts), plugins: PDF_PLUGIN, maxTokens: 200, fetchImpl });
-            out[job] = { model: config.ai[job].model, ok: /marmalade/i.test(text), ms: Date.now() - t0, reply: String(text).slice(0, 80) };
-          } catch (e) { out[job] = { model: config.ai[job].model, ok: false, error: String(e && e.message || e).slice(0, 200) }; }
-        }
-        return send(res, 200, { engine: PDF_PLUGIN[0].pdf.engine, pdf: out });
-      }
+      if (body.pdfCheck) return send(res, 200, { engine: PDF_PLUGIN[0].pdf.engine, pdf: await pdfCheck() });
       if (body.discover) return send(res, 200, { models: await discoverModels({ config, fetchImpl, match: body.match && String(body.match).slice(0, 200), region: body.region === "eu" ? "eu" : "" }) });
       const tier = body.tier === "smart" ? "smart" : "fast";
       const models = Array.isArray(body.models) && body.models.length ? body.models.slice(0, 10).map(String) : EVAL_MODELS[tier];
@@ -704,10 +730,18 @@ export function createApp({ config, db, fetchImpl = fetch, log = console.log }) 
       send(res, 200, { tier, ...(await runEval({ config, fetchImpl, cases, models, judge: Boolean(body.judge) })) });
     },
 
+    "POST /api/admin/checks": async (req, res) => {
+      checkOrigin(req);
+      const user = requireUser(req);
+      if (!isAdmin(user)) throw new HttpError(403, "Admins only.");
+      if (client) throw new HttpError(404, "Not found.");
+      send(res, 200, await adminChecks());
+    },
+
     "GET /api/admin/stats": async (req, res) => {
       const user = requireUser(req);
       if (!(config.adminEmails || []).includes(user.email)) throw new HttpError(403, "Admins only.");
-      send(res, 200, { ...db.stats(), planCosts: db.planCosts(), topUserCosts: db.topUserCosts(), fairUse: { freeBudget: config.plans.free.aiBudgetUsd, proBudget: config.plans.pro.aiBudgetUsd, freeCap: config.fairUse ? config.fairUse.freeMonthlyCapUsd : null }, aiUsage: db.aiUsage(), aiPrices: config.aiPrices || {}, feedback: db.feedbackSummary(), ai: { live: config.ai.live, debrief: config.ai.debrief } });
+      send(res, 200, { ...db.stats(), planCosts: db.planCosts(), topUserCosts: db.topUserCosts(), fairUse: { freeBudget: config.plans.free.aiBudgetUsd, proBudget: config.plans.pro.aiBudgetUsd, freeCap: config.fairUse ? config.fairUse.freeMonthlyCapUsd : null }, aiUsage: db.aiUsage(), aiPrices: config.aiPrices || {}, feedback: db.feedbackSummary(), ai: { live: config.ai.live, debrief: config.ai.debrief, dating: config.ai.dating || config.ai.live } });
     },
 
     "POST /api/billing/portal": async (req, res) => {
